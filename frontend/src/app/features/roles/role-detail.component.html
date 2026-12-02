@@ -1,0 +1,113 @@
+<div class="ag-page">
+  <a class="back" routerLink="/roles">
+    <span class="material-symbols-outlined">arrow_back</span> Back to roles
+  </a>
+
+  @if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+  @if (notFound()) {
+    <div class="ag-empty">
+      <span class="material-symbols-outlined">search_off</span>
+      <p>No such role.</p>
+    </div>
+  }
+
+  @if (role(); as r) {
+    <div class="ag-page-head">
+      <div>
+        <h1>{{ r.name || r.key }}</h1>
+        <p>
+          <span class="ag-mono">{{ r.key }}</span> ·
+          {{ r.holders }} holder{{ r.holders === 1 ? '' : 's' }}
+          @if (r.isSystem) { · <span class="ag-chip info">built-in</span> }
+          @if (r.onStages) { · <span class="ag-chip approved">named by a stage</span> }
+        </p>
+      </div>
+      <div class="ag-row">
+        <button mat-flat-button color="primary" (click)="save()">
+          <span class="material-symbols-outlined">save</span> Save role
+        </button>
+        <button mat-stroked-button class="danger" [disabled]="r.isSystem"
+                [matTooltip]="r.isSystem ? 'Built-in roles cannot be deleted' : 'Delete role'"
+                (click)="remove()">
+          <span class="material-symbols-outlined">delete</span> Delete
+        </button>
+      </div>
+    </div>
+
+    <section class="ag-card block">
+      <h2>Definition</h2>
+      <div class="fields">
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'field.displayName' | t }}</mat-label>
+          <input matInput [(ngModel)]="draft.name" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'field.description' | t }}</mat-label>
+          <input matInput [(ngModel)]="draft.description" />
+        </mat-form-field>
+      </div>
+
+      <div class="presets">
+        <span class="ag-muted">Start from:</span>
+        @for (p of presets; track p.label) {
+          <button class="preset" type="button" (click)="applyPreset(p.permissions)">
+            <span class="material-symbols-outlined">{{ p.icon }}</span>{{ p.label }}
+          </button>
+        }
+      </div>
+
+      <h3>Permissions</h3>
+      <div class="perm-grid">
+        @for (g of grouped(); track g.group) {
+          <div class="perm-group">
+            <h4>{{ g.group }}</h4>
+            @for (p of g.items; track p.key) {
+              <mat-checkbox [checked]="draft.permissions.has(p.key)"
+                            (change)="toggle(p.key, $event.checked)">
+                <span class="perm-name">{{ p.key }}</span>
+                <span class="perm-desc ag-muted">{{ p.description }}</span>
+              </mat-checkbox>
+            }
+          </div>
+        }
+      </div>
+
+      @if (draft.permissions.size === 0) {
+        <p class="warn-line">
+          <span class="material-symbols-outlined">warning</span>
+          This role grants nothing. It can still name the approvers for a stage, but its
+          holders will not even be able to open the queue.
+        </p>
+      }
+    </section>
+
+    <section class="ag-card block">
+      <h2>Who holds it ({{ r.members?.length || 0 }})</h2>
+      @if ((r.members || []).length === 0) {
+        <p class="ag-muted">Nobody yet — assign it from a user page, or attach it to a group.</p>
+      } @else {
+        <ul class="holders">
+          @for (m of r.members || []; track m.id + m.via) {
+            <li>
+              <a class="ag-mono linkish" [routerLink]="['/users', m.id]">{{ m.username }}</a>
+              <span class="ag-chip" [class.approved]="m.active" [class.expired]="!m.active">
+                {{ m.active ? 'active' : 'disabled' }}
+              </span>
+              <span class="ag-muted">{{ m.via === 'direct' ? 'assigned directly' : m.via }}</span>
+            </li>
+          }
+        </ul>
+      }
+
+      @if ((r.groups || []).length) {
+        <h3>Granted through groups</h3>
+        <div class="chips">
+          @for (g of r.groups || []; track g.id) {
+            <a class="mini ag-mono" [routerLink]="['/groups', g.id]">{{ g.key }}</a>
+          }
+        </div>
+      }
+    </section>
+  }
+</div>

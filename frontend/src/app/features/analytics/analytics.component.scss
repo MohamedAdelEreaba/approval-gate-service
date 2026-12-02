@@ -1,0 +1,36 @@
+.ranges { display: inline-flex; gap: 2px; background: var(--ag-surface-2); border: 1px solid var(--ag-border); border-radius: 12px; padding: 4px; }
+.range {
+  border: 0; background: transparent; cursor: pointer;
+  padding: 7px 14px; border-radius: 9px; font-size: .85rem; font-weight: 600; color: var(--ag-text-dim);
+}
+.range.active { background: var(--ag-surface); color: var(--ag-primary); box-shadow: var(--ag-shadow); }
+
+.stat-grid {
+  display: grid; gap: 16px; margin-bottom: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+.stat { display: flex; flex-direction: column; gap: 4px; padding: 18px; }
+.stat-label { font-size: .8rem; color: var(--ag-text-dim); font-weight: 600; }
+.stat-val { font-size: 1.7rem; font-weight: 700; letter-spacing: -.02em; }
+.stat-sub { font-size: .78rem; }
+
+.trend { display: flex; align-items: flex-end; gap: 6px; height: 180px; padding: 10px 4px 0; overflow-x: auto; }
+.trend-col { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 26px; flex: 1; }
+.trend-bar-wrap { display: flex; align-items: flex-end; height: 130px; width: 100%; }
+.trend-bar {
+  width: 100%; min-height: 2px; border-radius: 5px 5px 0 0;
+  background: linear-gradient(var(--ag-primary), color-mix(in srgb, var(--ag-primary) 55%, transparent));
+  transition: height .2s ease;
+}
+.trend-x { font-size: .68rem; white-space: nowrap; transform: rotate(-40deg); transform-origin: top right; }
+
+.two-col { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); margin-top: 16px; }
+
+.bars { list-style: none; margin: 0; padding: 6px 0 0; display: flex; flex-direction: column; gap: 14px; }
+.bar-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 5px; font-size: .84rem; }
+.bar-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-track { height: 8px; border-radius: 999px; background: var(--ag-surface-2); overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 999px; background: var(--ag-primary); }
+.ok { color: var(--ag-success, #16a34a); }
+.bad { color: var(--ag-danger); }
+.pad { padding: 10px 2px; }

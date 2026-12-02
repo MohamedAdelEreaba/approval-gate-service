@@ -1,0 +1,107 @@
+<div class="ag-page">
+  <div class="ag-page-head">
+    <div>
+      <h1>{{ 'tr.title' | t }}</h1>
+      <p>{{ 'tr.subtitle' | t }}</p>
+    </div>
+    <div class="head-actions">
+      <a mat-stroked-button href="/api/i18n/admin/export?format=csv">
+        <span class="material-symbols-outlined">download</span> {{ 'tr.exportCsv' | t }}
+      </a>
+      <a mat-stroked-button href="/api/i18n/admin/export?format=xlsx">
+        <span class="material-symbols-outlined">table_view</span> {{ 'tr.exportExcel' | t }}
+      </a>
+      <button mat-stroked-button [disabled]="importing()" (click)="fileInput.click()">
+        <span class="material-symbols-outlined">upload</span> {{ 'tr.import' | t }}
+      </button>
+      <input #fileInput type="file" hidden accept=".csv,.xlsx,.xlsm"
+             (change)="onFile(fileInput)" />
+      <button mat-stroked-button (click)="adding.set(!adding())">
+        <span class="material-symbols-outlined">add</span> {{ 'tr.addLanguage' | t }}
+      </button>
+    </div>
+  </div>
+
+  @if (adding()) {
+    <div class="ag-card add-lang">
+      <mat-form-field appearance="outline" class="code">
+        <mat-label>{{ 'field.code' | t }}</mat-label>
+        <input matInput [(ngModel)]="newCode" placeholder="fr" maxlength="16" />
+      </mat-form-field>
+      <mat-form-field appearance="outline" class="name">
+        <mat-label>{{ 'field.name' | t }}</mat-label>
+        <input matInput [(ngModel)]="newName" placeholder="Français" />
+      </mat-form-field>
+      <mat-form-field appearance="outline" class="dir">
+        <mat-label>{{ 'field.direction' | t }}</mat-label>
+        <mat-select [(ngModel)]="newDir">
+          <mat-option value="ltr">{{ 'field.ltr' | t }}</mat-option>
+          <mat-option value="rtl">{{ 'field.rtl' | t }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <button mat-flat-button color="primary" [disabled]="!newCode.trim()" (click)="addLanguage()">
+        {{ 'action.create' | t }}
+      </button>
+    </div>
+  }
+
+  <!-- language chips -->
+  <div class="lang-row">
+    @for (l of locales(); track l.code) {
+      <button class="lang-chip" [class.active]="active() === l.code" (click)="pick(l.code)">
+        {{ l.name }} <span class="ag-mono ag-muted">{{ l.code }}</span>
+        @if (l.isDefault) { <span class="ag-chip info">default</span> }
+        @if (!l.enabled) { <span class="ag-chip expired">off</span> }
+      </button>
+    }
+  </div>
+
+  <div class="toolbar">
+    <mat-form-field appearance="outline" class="search">
+      <mat-label>{{ 'tr.search' | t }}</mat-label>
+      <span matPrefix class="material-symbols-outlined">search</span>
+      <input matInput [ngModel]="query()" (ngModelChange)="query.set($event)" />
+    </mat-form-field>
+    <mat-slide-toggle [ngModel]="onlyMissing()" (ngModelChange)="onlyMissing.set($event)">
+      {{ 'tr.untranslatedOnly' | t }}
+    </mat-slide-toggle>
+    @if (activeLocale(); as al) {
+      <span class="ag-spacer"></span>
+      <mat-slide-toggle [ngModel]="al.enabled" (ngModelChange)="toggleEnabled(al)"
+                        [disabled]="al.isDefault">{{ 'common.enabled' | t }}</mat-slide-toggle>
+    }
+  </div>
+
+  @if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+  @if (!loading()) {
+    <div class="ag-card ag-scroll-x">
+      <table class="grid-table tr-table">
+        <thead>
+          <tr><th class="k">{{ 'tr.key' | t }}</th><th>{{ 'tr.english' | t }}</th>
+              <th>{{ 'tr.value' | t }}</th><th></th></tr>
+        </thead>
+        <tbody>
+          @for (e of filtered(); track e.key) {
+            <tr [class.missing]="!e.value || e.value === e.base">
+              <td class="k ag-mono">{{ e.key }}</td>
+              <td class="base ag-muted">{{ e.base }}</td>
+              <td class="val">
+                <input class="cell-input" [(ngModel)]="e.value"
+                       (keyup.enter)="save(e)" [attr.dir]="activeLocale()?.dir || 'ltr'" />
+              </td>
+              <td class="right">
+                <button mat-icon-button [disabled]="savingKey() === e.key" (click)="save(e)"
+                        aria-label="Save">
+                  <span class="material-symbols-outlined">
+                    {{ savingKey() === e.key ? 'hourglass_empty' : 'save' }}
+                  </span>
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>

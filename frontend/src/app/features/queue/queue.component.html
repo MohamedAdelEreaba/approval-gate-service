@@ -1,0 +1,182 @@
+<div class="ag-page">
+  <div class="ag-page-head">
+    <div>
+      <h1>{{ 'queue.title' | t }}</h1>
+      <p>{{ 'queue.subtitle' | t }}
+        @if (auth.config()?.queueMode === 'fifo') { {{ 'queue.fifoNote' | t }} }
+      </p>
+    </div>
+    @if (auth.can('dashboard.view')) {
+      <a mat-stroked-button routerLink="/dashboard">
+        <span class="material-symbols-outlined">monitoring</span> Dashboard
+      </a>
+    }
+  </div>
+
+  <!-- filters -->
+  <div class="filters">
+    <div class="tabs">
+      @for (s of statuses; track s.key) {
+        <button class="tab" [class.active]="!mineOnly() && status() === s.key"
+                (click)="setStatus(s.key)">{{ s.label | t }}</button>
+      }
+    </div>
+    @if (canApprove()) {
+      <button class="tab mine" [class.active]="mineOnly()" (click)="toggleMine()"
+              [matTooltip]="'queue.mineTip' | t">
+        <span class="material-symbols-outlined">inbox</span> {{ 'queue.mine' | t }}
+      </button>
+    }
+    <span class="ag-spacer"></span>
+    <ag-view-toggle board="queue" (viewChange)="view.set($event)"></ag-view-toggle>
+  </div>
+
+  <!-- bulk bar -->
+  @if (selected().size > 0) {
+    <div class="bulk-bar ag-card">
+      <b>{{ 'queue.selected' | t: { n: selected().size } }}</b>
+      <span class="ag-spacer"></span>
+      @if (canApprove()) {
+        <button mat-flat-button color="primary" [disabled]="bulkBusy()" (click)="bulk('approve')">
+          <span class="material-symbols-outlined">check</span> {{ 'action.approve' | t }}
+        </button>
+        <button mat-stroked-button class="danger" [disabled]="bulkBusy()" (click)="bulk('reject')">
+          <span class="material-symbols-outlined">close</span> {{ 'action.reject' | t }}
+        </button>
+      }
+      @if (auth.can(P.RUN_CANCEL)) {
+        <button mat-stroked-button [disabled]="bulkBusy()" (click)="bulk('cancel')">
+          <span class="material-symbols-outlined">block</span> {{ 'action.cancel' | t }}
+        </button>
+      }
+      <button mat-button (click)="toggleAll(false)">{{ 'action.clear' | t }}</button>
+    </div>
+  }
+
+  <div class="filters second">
+    @if (environments().length) {
+      <div class="chips">
+        <button class="chip" [class.active]="!environment()" (click)="setEnv('')">{{ 'queue.allEnvs' | t }}</button>
+        @for (env of environments(); track env) {
+          <button class="chip" [class.active]="environment() === env" (click)="setEnv(env)">{{ env }}</button>
+        }
+      </div>
+    }
+  </div>
+
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+  }
+
+  @if (!loading() && runs().length === 0) {
+    <div class="ag-empty">
+      <span class="material-symbols-outlined">task_alt</span>
+      <p>{{ 'queue.empty' | t: { status: status() } }}
+        @if (environment()) { · {{ environment() }} }.</p>
+    </div>
+  }
+
+  <!-- LIST -->
+  @if (view() === 'list' && runs().length) {
+    <div class="ag-card ag-scroll-x">
+      <table class="grid-table">
+        <thead>
+          <tr>
+            @if (selectable()) {
+              <th class="chk">
+                <mat-checkbox [checked]="allSelected()" [indeterminate]="someSelected()"
+                              (change)="toggleAll($event.checked)"></mat-checkbox>
+              </th>
+            }
+            <th>{{ 'th.build' | t }}</th><th>{{ 'th.environment' | t }}</th><th>{{ 'th.branch' | t }}</th><th>{{ 'th.policy' | t }}</th>
+            <th>{{ 'th.stage' | t }}</th><th>{{ 'th.status' | t }}</th><th>{{ 'th.requested' | t }}</th><th></th></tr>
+        </thead>
+        <tbody>
+          @for (r of runs(); track r.id) {
+            <tr [class.actionable]="r.actionable" [class.sel]="isSelected(r.id)">
+              @if (selectable()) {
+                <td class="chk">
+                  @if (r.actionable) {
+                    <mat-checkbox [checked]="isSelected(r.id)"
+                                  (change)="toggle(r.id, $event.checked)"></mat-checkbox>
+                  }
+                </td>
+              }
+              <td>
+                <a class="linkish" [routerLink]="['/runs', r.id]">{{ r.pipeline || r.repo }}</a>
+                <span class="ag-mono ag-muted"> #{{ r.buildId }}</span>
+              </td>
+              <td>{{ r.environment }}</td>
+              <td>{{ r.branch }}</td>
+              <td class="ag-muted">{{ r.policy }}</td>
+              <td>
+                @if (r.status === 'pending' && r.currentStage) {
+                  {{ r.currentStage }}
+                  <span class="ag-muted">({{ r.stagesCleared }}/{{ r.stagesTotal }})</span>
+                } @else {
+                  <span class="ag-muted">{{ r.stagesCleared }}/{{ r.stagesTotal }}</span>
+                }
+              </td>
+              <td><ag-status-chip [status]="r.status"></ag-status-chip></td>
+              <td class="ag-muted">{{ r.requestedAt | ago }}</td>
+              <td class="right">
+                @if (r.actionable) { <span class="ag-chip info">{{ 'queue.yours' | t }}</span> }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  <!-- GRID -->
+  @if (view() === 'grid') {
+  <div class="grid">
+    @for (r of runs(); track r.id) {
+      <button class="card ag-card" [class.actionable]="r.actionable" (click)="open(r)">
+        <div class="card-top">
+          <div class="titles">
+            <span class="pipeline">{{ r.pipeline || r.repo || 'pipeline' }}</span>
+            <span class="build ag-mono">#{{ r.buildId }}</span>
+          </div>
+          <ag-status-chip [status]="r.status"></ag-status-chip>
+        </div>
+
+        <div class="meta">
+          <span><span class="material-symbols-outlined">public</span>{{ r.environment }}</span>
+          <span><span class="material-symbols-outlined">fork_right</span>{{ r.branch }}</span>
+          <span><span class="material-symbols-outlined">schedule</span>{{ r.requestedAt | ago }}</span>
+        </div>
+
+        <ag-stage-track [run]="r"></ag-stage-track>
+
+        <div class="policy ag-muted">
+          <span class="material-symbols-outlined">rule</span>{{ r.policy }}
+        </div>
+
+        <div class="card-foot">
+          <span class="who ag-muted">by {{ r.triggeredBy || '—' }}</span>
+          @if (r.status === 'pending') {
+            @if (r.actionable) {
+              <span class="cta">{{ 'queue.review' | t }} <span class="material-symbols-outlined">arrow_forward</span></span>
+            } @else if (r.queuePosition > 0) {
+              <span class="ag-muted">{{ 'queue.queuedBehind' | t: { n: r.queuePosition } }}</span>
+            } @else {
+              <span class="ag-muted">{{ 'queue.awaitingOthers' | t }}</span>
+            }
+          } @else if (r.callbackState === 'failed') {
+            <span class="ag-chip rejected">callback failed</span>
+          } @else {
+            <span class="ag-muted">{{ r.status }}</span>
+          }
+        </div>
+      </button>
+    }
+  </div>
+  }
+
+  @if (page(); as pg) {
+    <ag-paginator [page]="pg.page" [pages]="pg.pages" [total]="pg.total" [pageSize]="pageSize"
+                  (pageChange)="goPage($event)" (pageSizeChange)="resize($event)"></ag-paginator>
+  }
+</div>

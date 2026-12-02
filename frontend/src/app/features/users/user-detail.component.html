@@ -1,0 +1,146 @@
+<div class="ag-page">
+  <a class="back" routerLink="/users">
+    <span class="material-symbols-outlined">arrow_back</span> Back to users
+  </a>
+
+  @if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+  @if (notFound()) {
+    <div class="ag-empty">
+      <span class="material-symbols-outlined">person_off</span>
+      <p>No such user.</p>
+    </div>
+  }
+
+  @if (user(); as u) {
+    <div class="ag-page-head">
+      <div>
+        <h1>{{ u.displayName || u.username }}</h1>
+        <p>
+          <span class="ag-mono">{{ u.username }}</span> ·
+          {{ u.authSource }} account ·
+          {{ (u.permissions || []).length }} permission{{ (u.permissions || []).length === 1 ? '' : 's' }}
+          @if (!u.isActive) { · <span class="ag-chip expired">disabled</span> }
+        </p>
+      </div>
+      <div class="ag-row">
+        <span class="ag-muted last-seen">Last seen {{ u.lastLoginAt | ago }}</span>
+      </div>
+    </div>
+
+    <div class="detail-grid">
+      <!-- profile -->
+      <section class="ag-card block">
+        <h2>Profile</h2>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'field.displayName' | t }}</mat-label>
+          <input matInput [(ngModel)]="u.displayName" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'field.email' | t }}</mat-label>
+          <input matInput [(ngModel)]="u.email" />
+        </mat-form-field>
+        <mat-slide-toggle [(ngModel)]="u.isActive">Account active</mat-slide-toggle>
+        <p class="ag-muted hint">Deactivating ends every session immediately.</p>
+        <button mat-flat-button color="primary" (click)="saveProfile(u)">
+          <span class="material-symbols-outlined">save</span> Save profile
+        </button>
+      </section>
+
+      <!-- roles + groups -->
+      <section class="ag-card block">
+        <h2>Roles</h2>
+        @if ((u.directRoles || []).length === 0) {
+          <p class="ag-muted">No roles assigned directly.</p>
+        } @else {
+          <ul class="assignments">
+            @for (r of u.directRoles || []; track r.id) {
+              <li>
+                <a class="ag-mono linkish" [routerLink]="['/roles', r.id]">{{ r.key }}</a>
+                <span class="ag-muted small">{{ r.permissions.length }} permission(s)</span>
+                <button mat-icon-button (click)="removeRole(u, r.id)" aria-label="Remove role">
+                  <span class="material-symbols-outlined">close</span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+        <div class="picker">
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'field.assignRole' | t }}</mat-label>
+            <mat-select [(ngModel)]="addRoleId">
+              @for (r of roles(); track r.id) { <mat-option [value]="r.id">{{ r.key }}</mat-option> }
+            </mat-select>
+          </mat-form-field>
+          <button mat-stroked-button [disabled]="!addRoleId" (click)="addRole(u)">Add</button>
+        </div>
+
+        <h2 class="spaced">Groups</h2>
+        @if ((u.groupMemberships || []).length === 0) {
+          <p class="ag-muted">Not in any group.</p>
+        } @else {
+          <ul class="assignments">
+            @for (m of u.groupMemberships || []; track m.groupId) {
+              <li>
+                <a class="ag-mono linkish" [routerLink]="['/groups', m.groupId]">{{ m.key }}</a>
+                @if (m.roles.length) {
+                  <span class="ag-muted small">grants {{ m.roles.join(', ') }}</span>
+                } @else {
+                  <span class="ag-muted small">grants nothing</span>
+                }
+                <button mat-icon-button (click)="removeGroup(u, m.groupId)" aria-label="Remove from group">
+                  <span class="material-symbols-outlined">close</span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+        <div class="picker">
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'field.addToGroup' | t }}</mat-label>
+            <mat-select [(ngModel)]="addGroupId">
+              @for (g of groups(); track g.id) { <mat-option [value]="g.id">{{ g.key }}</mat-option> }
+            </mat-select>
+          </mat-form-field>
+          <button mat-stroked-button [disabled]="!addGroupId" (click)="addGroup(u)">Add</button>
+        </div>
+      </section>
+
+      <!-- security -->
+      <section class="ag-card block">
+        <h2>Security</h2>
+        @if (u.authSource === 'local') {
+          <div class="picker">
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'field.newPassword' | t }}</mat-label>
+              <input matInput type="password" [(ngModel)]="newPassword" />
+            </mat-form-field>
+            <button mat-stroked-button [disabled]="!newPassword" (click)="setPassword(u)">Set</button>
+          </div>
+        } @else {
+          <p class="ag-muted">Keycloak account — manage its password in Keycloak.</p>
+        }
+
+        <button mat-stroked-button class="wide" (click)="logoutEverywhere(u)">
+          <span class="material-symbols-outlined">logout</span> Sign out everywhere
+        </button>
+        <button mat-stroked-button class="wide danger" (click)="remove(u)">
+          <span class="material-symbols-outlined">delete</span> Delete user
+        </button>
+      </section>
+    </div>
+
+    <!-- effective permissions -->
+    <section class="ag-card block perms">
+      <h2>Effective permissions</h2>
+      <p class="ag-muted hint">Everything this person can do, from every role combined.</p>
+      @if ((u.permissions || []).length === 0) {
+        <p class="ag-muted">None — they can sign in and see nothing.</p>
+      } @else {
+        <div class="chips">
+          @for (p of u.permissions || []; track p) { <span class="mini ag-mono">{{ p }}</span> }
+        </div>
+      }
+    </section>
+  }
+</div>

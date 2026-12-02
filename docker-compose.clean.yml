@@ -1,0 +1,26 @@
+# Clean-start overlay: nothing is pre-filled. Use it to configure the gate by hand.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.clean.yml up --build
+#
+# What you get:
+#   * Keycloak realm with ONLY the client and its group mapper — no groups, no users.
+#     (The client/mapper is plumbing that has to be exactly right; groups and users
+#      are yours. See the README to build even this by hand.)
+#   * An empty service: no demo roles, no approval policies, no users, no builds.
+#     The four built-in roles are still seeded — without them nobody could
+#     administer anything.
+#
+# Because no policy exists yet, the first build you push is held by
+# NO_POLICY_BEHAVIOR=hold: it gets a single stage naming UNMATCHED_ROLE, rather
+# than sailing through. That is the intended safe default.
+services:
+  keycloak:
+    volumes:
+      - ./keycloak/realm-minimal.json:/opt/keycloak/data/import/realm-export.json:ro
+
+  backend:
+    environment:
+      SEED_DEMO: "false"
+      # With no users at all, bootstrap exactly one so there is a way in.
+      BOOTSTRAP_ADMIN_USER: "root"
+      BOOTSTRAP_ADMIN_PASSWORD: "change-me-now"

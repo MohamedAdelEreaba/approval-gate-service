@@ -1,0 +1,18 @@
+__pycache__/
+*.pyc
+*.db
+.venv/
+venv/
+.pytest_cache/
+.git/
+.env
+tests/
+scripts/
+keycloak/
+docs/
+README.md
+
+# The frontend is its own service with its own build context.
+frontend/
+# A stray local SPA build must not sneak into the backend image.
+app/spa/

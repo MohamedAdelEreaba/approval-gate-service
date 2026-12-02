@@ -1,0 +1,43 @@
+{
+  "externalKey": "plan-2001:job-1:task-1",
+  "pipeline": "app-a",
+  "repo": "ORG/app-a",
+  "buildId": "2001",
+  "runUrl": "https://azuredevops.example/ORG/PROJ/_build/results?buildId=2001",
+  "branch": "test",
+  "environment": "demoTest",
+  "triggeredBy": "Dev One",
+  "triggeredByEmail": "dev.one@example.com",
+
+  "_comment": "No approval rules here on purpose — the matching policy decides the stages. Set policyKey to pin a specific one.",
+  "policyKey": "",
+
+  "payload": {
+    "services": [
+      { "name": "auth-api", "buildtype": "MINOR", "current": "1.5.0-beta.0", "next": "1.6.0-beta.0", "image": "auth-api", "path": "services/auth-api" },
+      { "name": "audit-svc", "buildtype": "PATCH", "current": "0.0.0", "next": "0.0.1-beta.0", "image": "audit-svc", "path": "services/audit-svc" }
+    ],
+    "workItems": [
+      { "id": "4901", "title": "Session audit trail", "type": "User Story", "state": "Done", "url": "https://azuredevops.example/_workitems/edit/4901" }
+    ],
+    "pr": {
+      "id": "318", "title": "feat(audit): session audit trail",
+      "url": "https://azuredevops.example/_git/app-a/pullrequest/318",
+      "createdBy": "Dev One", "completedBy": "Release Lead",
+      "description": "## Why\nCompliance needs an audit trail for auth sessions.\n\n- New audit-svc\n- auth-api emits session events"
+    },
+    "commits": [
+      { "id": "11aa22bb", "shortId": "11aa22b", "message": "feat(audit): session audit trail", "author": "Dev One" }
+    ]
+  },
+
+  "callback": {
+    "planUrl": "http://127.0.0.1:8080/mock/ado",
+    "projectId": "PROJ",
+    "hubName": "build",
+    "planId": "plan-2001",
+    "jobId": "job-1",
+    "taskInstanceId": "task-1",
+    "authToken": "mock-callback-token"
+  }
+}

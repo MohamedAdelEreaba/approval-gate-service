@@ -1,0 +1,95 @@
+<div class="ag-page">
+  <div class="ag-page-head">
+    <div>
+      <h1>{{ 'page.tokens.title' | t }}</h1>
+      <p>{{ 'page.tokens.sub' | t }}</p>
+    </div>
+  </div>
+
+  @if (freshSecret(); as secret) {
+    <div class="fresh ag-card">
+      <div class="fresh-head">
+        <span class="material-symbols-outlined">key</span>
+        <div>
+          <b>Copy your token now</b>
+          <p class="ag-muted">This is the only time it will be shown. Store it somewhere safe.</p>
+        </div>
+        <span class="ag-spacer"></span>
+        <button mat-icon-button (click)="dismissSecret()" aria-label="Dismiss">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+      <div class="secret-row">
+        <code class="secret">{{ secret }}</code>
+        <button mat-flat-button color="primary" (click)="copy(secret)">
+          <span class="material-symbols-outlined">content_copy</span> Copy
+        </button>
+      </div>
+    </div>
+  }
+
+  <div class="ag-card create">
+    <div class="card-title-row"><h2>{{ 'btn.createToken' | t }}</h2></div>
+    <div class="create-row">
+      <mat-form-field appearance="outline" class="name">
+        <mat-label>{{ 'field.name' | t }}</mat-label>
+        <input matInput [(ngModel)]="name" (keyup.enter)="create()"
+               placeholder="ci-release-pipeline" />
+      </mat-form-field>
+      <mat-form-field appearance="outline" class="exp">
+        <mat-label>{{ 'field.expires' | t }}</mat-label>
+        <mat-select [(ngModel)]="expiresInDays">
+          <mat-option [value]="30">{{ 'token.in30' | t }}</mat-option>
+          <mat-option [value]="90">{{ 'token.in90' | t }}</mat-option>
+          <mat-option [value]="365">{{ 'token.in1y' | t }}</mat-option>
+          <mat-option [value]="null">{{ 'token.never' | t }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <button mat-flat-button color="primary" [disabled]="!name.trim() || creating()"
+              (click)="create()">
+        <span class="material-symbols-outlined">add</span> {{ 'action.create' | t }}
+      </button>
+    </div>
+  </div>
+
+  @if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+  @if (!loading() && tokens().length === 0) {
+    <div class="ag-empty">
+      <span class="material-symbols-outlined">key_off</span>
+      <p>No tokens yet. Create one above to call the API programmatically.</p>
+    </div>
+  }
+
+  @if (tokens().length) {
+    <div class="ag-card ag-scroll-x">
+      <table class="grid-table">
+        <thead>
+          <tr><th>{{ 'th.name' | t }}</th><th>{{ 'th.prefix' | t }}</th><th>{{ 'th.created' | t }}</th><th>{{ 'th.lastUsed' | t }}</th>
+              <th>{{ 'th.expires' | t }}</th><th>{{ 'th.status' | t }}</th><th></th></tr>
+        </thead>
+        <tbody>
+          @for (t of tokens(); track t.id) {
+            <tr [class.dead]="!t.active">
+              <td><b>{{ t.name }}</b></td>
+              <td class="ag-mono ag-muted">{{ t.prefix }}…</td>
+              <td class="ag-muted">{{ t.createdAt | ago }}</td>
+              <td class="ag-muted">{{ t.lastUsedAt ? (t.lastUsedAt | ago) : 'never' }}</td>
+              <td class="ag-muted">{{ t.expiresAt ? (t.expiresAt | ago) : 'never' }}</td>
+              <td>
+                @if (t.active) { <span class="ag-chip approved">active</span> }
+                @else if (t.revoked) { <span class="ag-chip rejected">revoked</span> }
+                @else { <span class="ag-chip expired">expired</span> }
+              </td>
+              <td class="right">
+                @if (t.active) {
+                  <button mat-button class="danger" (click)="revoke(t)">Revoke</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>

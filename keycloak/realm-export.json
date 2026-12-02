@@ -1,0 +1,134 @@
+{
+  "realm": "approval-gate",
+  "displayName": "Approval Gate",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+
+  "groups": [
+    { "name": "approval-admins",           "path": "/approval-admins" },
+    { "name": "demo-approvers-teamlead",  "path": "/demo-approvers-teamlead" },
+    { "name": "demo-approvers-security",  "path": "/demo-approvers-security" },
+    { "name": "demo-approvers-releasemgr","path": "/demo-approvers-releasemgr" },
+    { "name": "demo-approvers-dev",       "path": "/demo-approvers-dev" }
+  ],
+
+  "clients": [
+    {
+      "clientId": "approval-gate",
+      "name": "Approval Gate console",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "approval-gate-secret",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "redirectUris": [
+        "http://localhost:8080/auth/callback",
+        "http://127.0.0.1:8080/auth/callback"
+      ],
+      "webOrigins": ["http://localhost:8080", "http://127.0.0.1:8080"],
+
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "claim.name": "groups"
+          }
+        }
+      ],
+
+      "attributes": {
+        "//": "Post-logout redirects live here, not as a top-level field; '##' separates entries.",
+        "post.logout.redirect.uris": "http://localhost:8080/login##http://127.0.0.1:8080/login"
+      }
+    }
+  ],
+
+  "users": [
+    {
+      "username": "admin-user",
+      "email": "admin-user@example.com",
+      "firstName": "Platform",
+      "lastName": "Admin",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "admin", "temporary": false }],
+      "groups": ["/approval-admins"]
+    },
+    {
+      "username": "lead",
+      "email": "lead@example.com",
+      "firstName": "Team",
+      "lastName": "Lead",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "lead", "temporary": false }],
+      "groups": ["/demo-approvers-teamlead"]
+    },
+    {
+      "username": "sec1",
+      "email": "sec1@example.com",
+      "firstName": "Security",
+      "lastName": "One",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "sec1", "temporary": false }],
+      "groups": ["/demo-approvers-security"]
+    },
+    {
+      "username": "sec2",
+      "email": "sec2@example.com",
+      "firstName": "Security",
+      "lastName": "Two",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "sec2", "temporary": false }],
+      "groups": ["/demo-approvers-security"]
+    },
+    {
+      "username": "relmgr",
+      "email": "relmgr@example.com",
+      "firstName": "Release",
+      "lastName": "Manager",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "relmgr", "temporary": false }],
+      "groups": ["/demo-approvers-releasemgr"]
+    },
+    {
+      "username": "devapp",
+      "email": "devapp@example.com",
+      "firstName": "Dev",
+      "lastName": "Approver",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "devapp", "temporary": false }],
+      "groups": ["/demo-approvers-dev"]
+    },
+    {
+      "username": "viewer",
+      "email": "viewer@example.com",
+      "firstName": "Read",
+      "lastName": "Only",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "viewer", "temporary": false }],
+      "groups": []
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+<div class="ag-page">
+  <div class="ag-page-head">
+    <div>
+      <h1>{{ 'page.analytics.title' | t }}</h1>
+      <p>{{ 'page.analytics.sub' | t }}</p>
+    </div>
+    <div class="ranges">
+      @for (r of ranges; track r) {
+        <button class="range" [class.active]="days() === r" (click)="setRange(r)">{{ r }}d</button>
+      }
+    </div>
+  </div>
+
+  @if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+  @if (data(); as a) {
+    <!-- completion-time percentiles -->
+    <div class="stat-grid">
+      <div class="ag-card stat">
+        <span class="stat-label">Completed</span>
+        <span class="stat-val">{{ a.completed }}</span>
+        <span class="stat-sub ag-muted">builds in {{ a.days }} days</span>
+      </div>
+      <div class="ag-card stat">
+        <span class="stat-label">Median time to decide</span>
+        <span class="stat-val">{{ a.completionSeconds.p50 | duration }}</span>
+        <span class="stat-sub ag-muted">p50</span>
+      </div>
+      <div class="ag-card stat">
+        <span class="stat-label">p90</span>
+        <span class="stat-val">{{ a.completionSeconds.p90 | duration }}</span>
+        <span class="stat-sub ag-muted">9 in 10 clear within</span>
+      </div>
+      <div class="ag-card stat">
+        <span class="stat-label">p99 / slowest</span>
+        <span class="stat-val">{{ a.completionSeconds.p99 | duration }}</span>
+        <span class="stat-sub ag-muted">max {{ a.completionSeconds.max | duration }}</span>
+      </div>
+    </div>
+
+    <!-- throughput trend -->
+    <div class="ag-card">
+      <div class="card-title-row"><h2>{{ 'an.dailyThroughput' | t }}</h2>
+        <span class="ag-muted">completed builds per day</span>
+      </div>
+      @if (a.trend.length === 0) {
+        <p class="ag-muted pad">No completed builds in this window.</p>
+      } @else {
+        <div class="trend">
+          @for (t of a.trend; track t.day) {
+            <div class="trend-col" [matTooltip]="dayLabel(t.day) + ': ' + t.count">
+              <div class="trend-bar-wrap">
+                <div class="trend-bar" [style.height.%]="barHeight(t.count)"></div>
+              </div>
+              <span class="trend-x ag-muted">{{ dayLabel(t.day) }}</span>
+            </div>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="two-col">
+      <!-- per policy -->
+      <div class="ag-card">
+        <div class="card-title-row"><h2>{{ 'an.byPolicy' | t }}</h2></div>
+        @if (a.byPolicy.length === 0) {
+          <p class="ag-muted pad">No data.</p>
+        } @else {
+          <ul class="bars">
+            @for (p of a.byPolicy; track p.policy) {
+              <li>
+                <div class="bar-head">
+                  <span class="bar-name">{{ p.policy }}</span>
+                  <span class="ag-muted">{{ p.total }}
+                    <span class="ok">· {{ p.approved }}✓</span>
+                    @if (p.rejected) { <span class="bad">· {{ p.rejected }}✗</span> }
+                  </span>
+                </div>
+                <div class="bar-track">
+                  <div class="bar-fill" [style.width.%]="(p.total / policyMax()) * 100"></div>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+
+      <!-- per approver -->
+      <div class="ag-card">
+        <div class="card-title-row"><h2>{{ 'an.byApprover' | t }}</h2></div>
+        @if (a.byApprover.length === 0) {
+          <p class="ag-muted pad">No decisions recorded.</p>
+        } @else {
+          <ul class="bars">
+            @for (ap of a.byApprover; track ap.approver) {
+              <li>
+                <div class="bar-head">
+                  <span class="bar-name">{{ ap.approver }}</span>
+                  <span class="ag-muted">
+                    <span class="ok">{{ ap.approved }}✓</span>
+                    @if (ap.rejected) { <span class="bad"> · {{ ap.rejected }}✗</span> }
+                  </span>
+                </div>
+                <div class="bar-track">
+                  <div class="bar-fill"
+                       [style.width.%]="((ap.approved + ap.rejected) / approverMax()) * 100"></div>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    </div>
+  }
+</div>

@@ -1,0 +1,83 @@
+<div class="ag-page">
+  <div class="ag-page-head">
+    <div>
+      <h1>{{ 'page.audit.title' | t }}</h1>
+      <p>{{ 'page.audit.sub' | t }}</p>
+    </div>
+    <div class="head-actions">
+      <button mat-stroked-button [disabled]="verifying()" (click)="verifyIntegrity()">
+        <span class="material-symbols-outlined">verified_user</span> {{ 'btn.verifyIntegrity' | t }}
+      </button>
+      <a mat-stroked-button href="/admin/audit.csv" target="_blank" rel="noopener">
+        <span class="material-symbols-outlined">download</span> {{ 'btn.exportCsv' | t }}
+      </a>
+    </div>
+  </div>
+
+  @if (integrity(); as v) {
+    <div class="integrity ag-card" [class.ok]="v.ok" [class.broken]="!v.ok">
+      <span class="material-symbols-outlined">{{ v.ok ? 'verified' : 'gpp_maybe' }}</span>
+      <div>
+        <b>{{ v.ok ? 'Chain intact' : 'Tampering detected' }}</b>
+        <p class="ag-muted">{{ v.reason }} · {{ v.checked }} event{{ v.checked === 1 ? '' : 's' }} checked
+          @if (!v.ok && v.brokenAt) { — first break at event #{{ v.brokenAt }} }
+        </p>
+      </div>
+    </div>
+  }
+
+  <div class="searchbar">
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'field.action' | t }}</mat-label>
+      <input matInput [(ngModel)]="action" (keyup.enter)="load(1)" placeholder="run.approved" />
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'field.target' | t }}</mat-label>
+      <input matInput [(ngModel)]="target" (keyup.enter)="load(1)" placeholder="run:7" />
+    </mat-form-field>
+    <button mat-stroked-button (click)="load(1)">{{ 'action.filter' | t }}</button>
+    @if (action || target) { <button mat-button (click)="clear()">{{ 'action.clear' | t }}</button> }
+  </div>
+
+  @if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+  @if (!loading() && (page()?.items || []).length === 0) {
+    <div class="ag-empty">
+      <span class="material-symbols-outlined">history</span>
+      <p>No audit events match.</p>
+    </div>
+  }
+
+  <div class="ag-card ag-scroll-x">
+    <table class="grid-table">
+      <thead>
+        <tr><th>{{ 'th.when' | t }}</th><th>{{ 'th.action' | t }}</th><th>{{ 'th.actor' | t }}</th><th>{{ 'th.target' | t }}</th><th>{{ 'th.summary' | t }}</th></tr>
+      </thead>
+      <tbody>
+        @for (e of page()?.items || []; track e.id) {
+          <tr>
+            <td class="nowrap ag-muted">{{ e.at | ago }}</td>
+            <td><span class="ag-chip" [ngClass]="toneOf(e.action)">{{ e.action }}</span></td>
+            <td>{{ e.actor }}</td>
+            <td>
+              @if (runIdOf(e.target); as rid) {
+                <a class="linkish" [routerLink]="['/runs', rid]">{{ e.target }}</a>
+              } @else {
+                <span class="ag-mono ag-muted">{{ e.target || '—' }}</span>
+              }
+            </td>
+            <td>{{ e.summary }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (page() && page()!.pages > 1) {
+    <nav class="pager">
+      @for (p of pages(); track p) {
+        <button class="page-num" [class.current]="p === page()!.page" (click)="load(p)">{{ p }}</button>
+      }
+    </nav>
+  }
+</div>

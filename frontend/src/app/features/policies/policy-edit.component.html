@@ -1,0 +1,368 @@
+<div class="ag-page">
+  <a class="back" routerLink="/policies">
+    <span class="material-symbols-outlined">arrow_back</span> {{ 'pe.back' | t }}
+  </a>
+
+  @if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+  @if (draft && policy(); as p) {
+    <div class="ag-page-head">
+      <div>
+        <h1>{{ p.name || p.key }}</h1>
+        <p><span class="ag-mono">{{ p.key }}</span> · {{ p.usage }} build{{ p.usage === 1 ? '' : 's' }} gated</p>
+      </div>
+      <div class="ag-row">
+        <button mat-flat-button color="primary" [disabled]="saving()" (click)="save()">
+          <span class="material-symbols-outlined">save</span> {{ 'btn.savePolicy' | t }}
+        </button>
+        <button mat-stroked-button class="danger" (click)="remove()">
+          <span class="material-symbols-outlined">delete</span> {{ 'common.delete' | t }}
+        </button>
+      </div>
+    </div>
+
+    <div class="edit-grid">
+      <!-- policy fields -->
+      <section class="ag-card block">
+        <h2>{{ 'h.definition' | t }}</h2>
+        <div class="fields">
+          <mat-form-field appearance="outline" class="span2">
+            <mat-label>{{ 'field.name' | t }}</mat-label>
+            <input matInput [(ngModel)]="draft!.name" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="span2">
+            <mat-label>{{ 'field.description' | t }}</mat-label>
+            <textarea matInput rows="2" [(ngModel)]="draft!.description"></textarea>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'field.pipelinePattern' | t }}</mat-label>
+            <input matInput [(ngModel)]="draft!.pipelinePattern" />
+            <mat-hint>glob, * matches anything</mat-hint>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'field.environmentPattern' | t }}</mat-label>
+            <input matInput [(ngModel)]="draft!.environmentPattern" list="ag-envs2" />
+            <datalist id="ag-envs2">
+              @for (e of environments(); track e) { <option [value]="e"></option> }
+            </datalist>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'field.branchPattern' | t }}</mat-label>
+            <input matInput [(ngModel)]="draft!.branchPattern" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'field.priority' | t }}</mat-label>
+            <input matInput type="number" [(ngModel)]="draft!.priority" />
+            <mat-hint>higher wins ties</mat-hint>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'field.ttlHours' | t }}</mat-label>
+            <input matInput type="number" [(ngModel)]="draft!.ttlHours" [placeholder]="'ph.globalDefault' | t" />
+          </mat-form-field>
+        </div>
+
+        <div class="toggles">
+          <mat-slide-toggle [(ngModel)]="draft!.enabled">{{ 'common.enabled' | t }}</mat-slide-toggle>
+          <mat-slide-toggle [(ngModel)]="draft!.requesterCannotApprove"
+                            matTooltip="Separation of duties: whoever triggered the build cannot approve it">
+            {{ 'pe.requesterCannotApprove' | t }}
+          </mat-slide-toggle>
+        </div>
+      </section>
+
+      <!-- approval window -->
+      <section class="ag-card block">
+        <h2>{{ 'h.approvalWindow' | t }}</h2>
+        <p class="ag-muted">Outside these hours a build simply waits.</p>
+        <mat-slide-toggle [(ngModel)]="draft!.windowEnabled">{{ 'pe.restrictWindow' | t }}</mat-slide-toggle>
+
+        @if (draft!.windowEnabled) {
+          <div class="days">
+            @for (d of days; track d.v) {
+              <mat-checkbox [checked]="selectedDays.has(d.v)"
+                            (change)="toggleDay(d.v, $event.checked)">{{ d.l }}</mat-checkbox>
+            }
+          </div>
+          <div class="fields">
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'field.from' | t }}</mat-label>
+              <input matInput type="time" [(ngModel)]="draft!.windowStart" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'field.to' | t }}</mat-label>
+              <input matInput type="time" [(ngModel)]="draft!.windowEnd" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="span2">
+              <mat-label>{{ 'field.timezone' | t }}</mat-label>
+              <input matInput [(ngModel)]="draft!.windowTz" placeholder="UTC" />
+            </mat-form-field>
+          </div>
+        }
+      </section>
+
+      <!-- escalation -->
+      <section class="ag-card block">
+        <h2>{{ 'h.escalation' | t }}</h2>
+        <p class="ag-muted">If the active stage sits unactioned too long, notify a fallback
+          role so someone else can step in. Reminders keep firing; this widens the audience.</p>
+        <div class="fields">
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'field.escalateAfter' | t }}</mat-label>
+            <input matInput type="number" min="0" [(ngModel)]="draft!.escalateHours"
+                   [placeholder]="'ph.off' | t" />
+            <mat-hint>0 or blank disables</mat-hint>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'field.fallbackRole' | t }}</mat-label>
+            <mat-select [(ngModel)]="draft!.escalateRole">
+              <mat-option [value]="''">— none —</mat-option>
+              @for (r of roles(); track r.id) {
+                <mat-option [value]="r.key">{{ r.key }}
+                  <span class="ag-muted">({{ r.holders }})</span></mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'field.slaHours' | t }}</mat-label>
+            <input matInput type="number" min="0" [(ngModel)]="draft!.slaHours"
+                   [placeholder]="'ph.off' | t" />
+            <mat-hint>{{ 'pe.slaHint' | t }}</mat-hint>
+          </mat-form-field>
+        </div>
+      </section>
+
+      <!-- risk-based auto-approve -->
+      <section class="ag-card block">
+        <h2>{{ 'h.autoApprove' | t }}</h2>
+        <p class="ag-muted">A build that meets every condition clears the gate instantly —
+          no human stage runs. Leave off unless you trust the criteria completely.</p>
+        <mat-slide-toggle [(ngModel)]="draft!.autoApproveEnabled">{{ 'pe.enableAutoApprove' | t }}</mat-slide-toggle>
+
+        @if (draft!.autoApproveEnabled) {
+          <div class="fields">
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'field.maxServices' | t }}</mat-label>
+              <input matInput type="number" min="0" [(ngModel)]="draft!.autoApprove.maxServices"
+                     [placeholder]="'ph.any' | t" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'field.branchPattern' | t }}</mat-label>
+              <input matInput [(ngModel)]="draft!.autoApprove.branchPattern"
+                     placeholder="refs/heads/release/*" />
+            </mat-form-field>
+          </div>
+          <div class="toggles">
+            <mat-slide-toggle [(ngModel)]="draft!.autoApprove.requireNoWorkItems"
+                              matTooltip="Only auto-approve when the build carries no linked work items">
+              {{ 'pe.requireNoWorkItems' | t }}
+            </mat-slide-toggle>
+          </div>
+        }
+      </section>
+    </div>
+
+    <!-- callback / gate report -->
+    <section class="ag-card block callback">
+      <h2>{{ 'pe.callback' | t }}</h2>
+      <p class="ag-muted">{{ 'pe.callbackHint' | t }}</p>
+
+      <div class="mode">
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'pe.reportTo' | t }}</mat-label>
+          <mat-select [(ngModel)]="draft!.callbackMode">
+            <mat-option value="build">{{ 'pe.cbBuild' | t }}</mat-option>
+            <mat-option value="azure_devops">Azure DevOps</mat-option>
+            <mat-option value="webhook">{{ 'pe.cbCustom' | t }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+
+      @if (draft!.callbackMode === 'webhook') {
+        <div class="fields">
+          <mat-form-field appearance="outline" class="span2">
+            <mat-label>URL</mat-label>
+            <input matInput [(ngModel)]="draft!.callbackConfig.url"
+                   placeholder="https://ci.example/gate/$environment" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'pe.method' | t }}</mat-label>
+            <mat-select [(ngModel)]="draft!.callbackConfig.method">
+              @for (m of ['POST','PUT','PATCH','GET']; track m) {
+                <mat-option [value]="m">{{ m }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'pe.auth' | t }}</mat-label>
+            <mat-select [(ngModel)]="draft!.callbackConfig.authType">
+              <mat-option value="none">{{ 'pe.authNone' | t }}</mat-option>
+              <mat-option value="basic">{{ 'pe.authBasic' | t }}</mat-option>
+              <mat-option value="bearer">{{ 'pe.authBearer' | t }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+          @if (draft!.callbackConfig.authType === 'basic') {
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'field.username' | t }}</mat-label>
+              <input matInput [(ngModel)]="draft!.callbackConfig.username" autocomplete="off" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'field.password' | t }}</mat-label>
+              <input matInput type="password" [(ngModel)]="draft!.callbackConfig.password"
+                     autocomplete="new-password"
+                     [placeholder]="draft!.callbackConfig.passwordSet ? '•••••••• (set)' : 'not set'" />
+              <mat-hint>{{ 'pe.secretHint' | t }}</mat-hint>
+            </mat-form-field>
+          }
+          @if (draft!.callbackConfig.authType === 'bearer') {
+            <mat-form-field appearance="outline" class="span2">
+              <mat-label>{{ 'pe.bearerToken' | t }}</mat-label>
+              <input matInput type="password" [(ngModel)]="draft!.callbackConfig.token"
+                     autocomplete="new-password"
+                     [placeholder]="draft!.callbackConfig.tokenSet ? '•••••••• (set)' : 'not set'" />
+              <mat-hint>{{ 'pe.secretHint' | t }}</mat-hint>
+            </mat-form-field>
+          }
+        </div>
+
+        <div class="hdr-head">
+          <h3>{{ 'pe.headers' | t }}</h3>
+          <button mat-stroked-button (click)="addHeader()">
+            <span class="material-symbols-outlined">add</span> {{ 'pe.addHeader' | t }}
+          </button>
+        </div>
+        @if (draft!.callbackConfig.headers.length) {
+          @for (h of draft!.callbackConfig.headers; track $index) {
+            <div class="hdr-row">
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'pe.headerName' | t }}</mat-label>
+                <input matInput [(ngModel)]="h.key" placeholder="X-My-Header" />
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'pe.headerValue' | t }}</mat-label>
+                <input matInput [(ngModel)]="h.value" placeholder="$environment" />
+              </mat-form-field>
+              <button mat-icon-button (click)="removeHeader($index)" aria-label="Remove header">
+                <span class="material-symbols-outlined">delete</span>
+              </button>
+            </div>
+          }
+        } @else {
+          <p class="ag-muted hdr-empty">{{ 'pe.noHeaders' | t }}</p>
+        }
+
+        <div class="fields">
+          <mat-form-field appearance="outline" class="span2 payload">
+            <mat-label>{{ 'pe.payload' | t }}</mat-label>
+            <textarea matInput rows="4" [(ngModel)]="draft!.callbackConfig.payload"
+                      placeholder='{{ "{" }}"key":"$externalKey","result":"$result","approved":$approved{{ "}" }}'></textarea>
+          </mat-form-field>
+        </div>
+        <p class="ag-muted vars">
+          <span class="vars-label">{{ 'pe.placeholders' | t }}</span>
+          <code>$externalKey $status $result $approved $buildId $pipeline $repo $branch
+$environment $policyKey $runId $runUrl $triggeredBy</code>
+        </p>
+      }
+    </section>
+
+    <!-- stages -->
+    <section class="ag-card block stages">
+      <div class="stages-head">
+        <h2>{{ 'h.stages' | t }}</h2>
+        <span class="ag-muted">Cleared in order. Each needs N approvals from the holders
+          of one role.</span>
+      </div>
+
+      @if (p.stages.length === 0) {
+        <div class="ag-empty">
+          <span class="material-symbols-outlined">linear_scale</span>
+          <p>No stages yet — a build matching this policy would have nothing to clear.</p>
+        </div>
+      }
+
+      @for (s of p.stages; track s.id) {
+        <div class="stage-row">
+          <div class="order">
+            <button mat-icon-button [disabled]="s.order === 1" (click)="move(s, 'up')" aria-label="Move up">
+              <span class="material-symbols-outlined">arrow_upward</span>
+            </button>
+            <span class="num">{{ s.order }}</span>
+            <button mat-icon-button [disabled]="s.order === p.stages.length"
+                    (click)="move(s, 'down')" aria-label="Move down">
+              <span class="material-symbols-outlined">arrow_downward</span>
+            </button>
+          </div>
+
+          <div class="stage-fields">
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'field.stageName' | t }}</mat-label>
+              <input matInput [(ngModel)]="s.name" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'field.approverRole' | t }}</mat-label>
+              <mat-select [(ngModel)]="s.approverRole">
+                @for (r of roles(); track r.id) {
+                  <mat-option [value]="r.key">{{ r.key }}
+                    <span class="ag-muted">({{ r.holders }})</span></mat-option>
+                }
+              </mat-select>
+              @if (!roleKnown(s.approverRole)) {
+                <mat-hint class="warn">no role matches this name — nobody could clear it</mat-hint>
+              } @else if (!roleCanApprove(s.approverRole)) {
+                <mat-hint class="warn">that role lacks run.approve</mat-hint>
+              }
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="narrow">
+              <mat-label>{{ 'field.approvals' | t }}</mat-label>
+              <input matInput type="number" min="1" [(ngModel)]="s.minApprovals" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="span-all">
+              <mat-label>{{ 'field.instructionsApprovers' | t }}</mat-label>
+              <textarea matInput rows="2" [(ngModel)]="s.instructions"></textarea>
+            </mat-form-field>
+          </div>
+
+          <div class="stage-actions">
+            <button mat-stroked-button (click)="saveStage(s)">{{ 'action.save' | t }}</button>
+            <button mat-icon-button (click)="removeStage(s)" aria-label="Remove stage">
+              <span class="material-symbols-outlined">delete</span>
+            </button>
+          </div>
+        </div>
+      }
+
+      <!-- add stage -->
+      <div class="stage-row add">
+        <div class="order"><span class="num new">+</span></div>
+        <div class="stage-fields">
+          <mat-form-field appearance="outline">
+            <mat-label>Stage name</mat-label>
+            <input matInput [(ngModel)]="newStage.name" placeholder="Security review" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Approver role</mat-label>
+            <mat-select [(ngModel)]="newStage.approverRole">
+              @for (r of roles(); track r.id) {
+                <mat-option [value]="r.key">{{ r.key }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="narrow">
+            <mat-label>Approvals</mat-label>
+            <input matInput type="number" min="1" [(ngModel)]="newStage.minApprovals" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="span-all">
+            <mat-label>{{ 'field.instructions' | t }}</mat-label>
+            <textarea matInput rows="2" [(ngModel)]="newStage.instructions"></textarea>
+          </mat-form-field>
+        </div>
+        <div class="stage-actions">
+          <button mat-flat-button color="primary" (click)="addStage()">
+            <span class="material-symbols-outlined">add</span> {{ 'pe.addStage' | t }}
+          </button>
+        </div>
+      </div>
+    </section>
+  }
+</div>

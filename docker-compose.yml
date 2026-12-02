@@ -1,0 +1,150 @@
+# Approval gate — Postgres + Keycloak + two application services.
+#
+#   docker compose up --build
+#     http://localhost:8080          the console (frontend service)
+#     http://localhost:8080/api/docs the JSON API, proxied to the backend
+#     http://localhost:8081          Keycloak admin (admin / admin)
+#
+# The frontend and backend are separate, independently deployable images. Only the
+# frontend publishes a port: the backend is reachable solely on the internal
+# network, so nothing but the gateway can talk to it. That also keeps the console
+# on ONE public origin, which is what lets the session cookie work without CORS,
+# SameSite=None or CSRF tokens.
+#
+# No Azure DevOps is involved. The pipeline/ADO simulator is NOT part of either
+# service — it is the standalone scripts/ run against a live gate.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: approvals
+      POSTGRES_PASSWORD: approvals
+      POSTGRES_DB: approvals
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U approvals"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      # Realm with the approver groups, the client, and demo users.
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+    ports:
+      - "8081:8080"
+    healthcheck:
+      # The Keycloak image ships no curl; this is the documented shell probe
+      # against the management port enabled by KC_HEALTH_ENABLED.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000; printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3; grep -q 'UP' <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+
+  # ---------------------------------------------------------------- backend
+  backend:
+    build: .
+    # Deliberately NO `ports:` — the backend is internal only. Reach it through
+    # the frontend service, or `docker compose exec` for debugging.
+    expose:
+      - "8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      # Not service_healthy: the app resolves OIDC discovery lazily at first
+      # login, so it can start while Keycloak is still importing the realm.
+      keycloak:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgresql+psycopg2://approvals:approvals@db:5432/approvals
+      SECRET_KEY: "dev-only-change-me"
+
+      # ---- session lifetime -----------------------------------------------
+      # Idle timeout and absolute cap are enforced server-side; the cookie's own
+      # max-age slides forward on every response and would never expire.
+      SESSION_IDLE_MINUTES: "30"
+      SESSION_ABSOLUTE_HOURS: "12"
+
+      # ---- authentication -------------------------------------------------
+      # hybrid: Keycloak is primary, but the seeded local accounts also work as a
+      # break-glass path. The service owns users/roles/RBAC; Keycloak feeds group
+      # membership on login. Use "keycloak" for SSO-only, "local" for no Keycloak.
+      AUTH_MODE: "hybrid"
+      KEYCLOAK_GROUP_SYNC: "sync"     # sync | owned | ignore
+      # Back channel (this container → Keycloak) and front channel (browser →
+      # Keycloak) differ in compose; the app is told both.
+      OIDC_ISSUER: "http://keycloak:8080/realms/approval-gate"
+      OIDC_PUBLIC_ISSUER: "http://localhost:8081/realms/approval-gate"
+      OIDC_CLIENT_ID: "approval-gate"
+      OIDC_CLIENT_SECRET: "approval-gate-secret"
+      # No "groups" scope: the realm attaches the group-membership mapper to the
+      # client itself, so the claim is always present. Requesting a scope that the
+      # realm does not define fails the whole login with invalid_scope.
+      OIDC_SCOPES: "openid profile email"
+      # The role granted to the bootstrap administrator on an empty install.
+      ADMIN_ROLE: "user-admin"
+      # The PUBLIC origin — the frontend service, not this container. The OIDC
+      # redirect URI is built from it and must match the Keycloak client.
+      PUBLIC_BASE_URL: "http://localhost:8080"
+
+      # ---- pipeline intake ------------------------------------------------
+      # The pipeline (and scripts/push_builds.py) must send this as X-Gate-Token.
+      INTAKE_TOKEN: "dev-intake-token"
+
+      # ---- gate behaviour -------------------------------------------------
+      QUEUE_MODE: "parallel"          # parallel | fifo (serialize per environment)
+      NO_POLICY_BEHAVIOR: "hold"      # hold | auto_approve | reject
+      APPROVAL_TTL_HOURS: "72"
+      ENVIRONMENTS: "demoDev,demoTest,pipelineTesting"
+
+      # ---- Azure DevOps ---------------------------------------------------
+      # false = really POST the callback. true = log it instead of sending.
+      ADO_MOCK: "false"
+      # SSRF guard: restrict where the callback may be POSTed. Empty = no host
+      # restriction here (still gated by INTAKE_TOKEN); set to a comma-separated
+      # host list in production, e.g. "azuredevops.example.com".
+      ADO_ALLOWED_CALLBACK_HOSTS: ""
+
+      # ---- email (dev SMTP via MailHog) -----------------------------------
+      # A throwaway mail server so notifications and the forgot-password reset
+      # link work in the demo. Open http://localhost:8025 to read what was sent.
+      # MailHog speaks plain SMTP (no auth, no STARTTLS). In production point these
+      # at a real relay and set NOTIFY_EMAIL_FROM to a real address.
+      SMTP_HOST: "mailhog"
+      SMTP_PORT: "1025"
+      SMTP_STARTTLS: "false"
+      NOTIFY_EMAIL_FROM: "approvals@example.com"
+
+      # ---- demo -----------------------------------------------------------
+      SEED_DEMO: "true"
+
+  # --------------------------------------------------------- dev mail server
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    ports:
+      - "8025:8025"                 # web UI to read captured mail
+    # SMTP is on 1025, reachable to the backend on the internal network only.
+
+  # --------------------------------------------------------------- frontend
+  frontend:
+    build: ./frontend
+    depends_on:
+      backend:
+        condition: service_started
+    environment:
+      # Where to proxy /api, /auth and /logout.
+      BACKEND_HOST: backend
+      BACKEND_PORT: "8000"
+    ports:
+      - "8080:8080"
+
+volumes:
+  dbdata:

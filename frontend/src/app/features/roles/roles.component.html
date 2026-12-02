@@ -1,0 +1,158 @@
+<div class="ag-page">
+  <div class="ag-page-head">
+    <div>
+      <h1>{{ 'page.roles.title' | t }}</h1>
+      <p>{{ 'page.roles.sub' | t }}</p>
+    </div>
+    <div class="ag-row">
+      <ag-bulk-buttons section="roles" (changed)="load(1)"></ag-bulk-buttons>
+      <button mat-flat-button color="primary" (click)="startCreate()">
+        <span class="material-symbols-outlined">add</span> {{ 'btn.newRole' | t }}
+      </button>
+    </div>
+  </div>
+
+  @if (creating()) {
+    <div class="ag-card editor">
+      <h2>{{ 'btn.newRole' | t }}</h2>
+      <div class="editor-form">
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'field.key' | t }}</mat-label>
+          <input matInput [(ngModel)]="draft.key" placeholder="security-approvers" />
+          <mat-hint>what a policy stage names</mat-hint>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'field.displayName' | t }}</mat-label>
+          <input matInput [(ngModel)]="draft.name" placeholder="Security Approvers" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="span2">
+          <mat-label>{{ 'field.description' | t }}</mat-label>
+          <input matInput [(ngModel)]="draft.description" />
+        </mat-form-field>
+      </div>
+
+      <div class="presets">
+        <span class="ag-muted">{{ 'h.startFrom' | t }}</span>
+        @for (p of presets; track p.label) {
+          <button class="preset" type="button" (click)="applyPreset(p.permissions)">
+            <span class="material-symbols-outlined">{{ p.icon }}</span>{{ p.label }}
+          </button>
+        }
+      </div>
+
+      <h3>{{ 'h.permissions' | t }}</h3>
+      <div class="perm-grid">
+        @for (g of grouped(); track g.group) {
+          <div class="perm-group">
+            <h4>{{ g.group }}</h4>
+            @for (p of g.items; track p.key) {
+              <mat-checkbox [checked]="draft.permissions.has(p.key)"
+                            (change)="toggle(p.key, $event.checked)">
+                <span class="perm-name">{{ p.key }}</span>
+                <span class="perm-desc ag-muted">{{ p.description }}</span>
+              </mat-checkbox>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="ag-row">
+        <button mat-flat-button color="primary" (click)="create()">{{ 'action.create' | t }}</button>
+        <button mat-button (click)="creating.set(false)">{{ 'action.cancel' | t }}</button>
+      </div>
+    </div>
+  }
+
+  <div class="board-bar">
+    <mat-form-field appearance="outline" class="search">
+      <mat-label>{{ 'field.searchRoles' | t }}</mat-label>
+      <span matPrefix class="material-symbols-outlined">search</span>
+      <input matInput [(ngModel)]="query" (keyup.enter)="search()" [placeholder]="'ph.roleSearch' | t" />
+    </mat-form-field>
+    <button mat-stroked-button (click)="search()">{{ 'action.filter' | t }}</button>
+    @if (query) { <button mat-button (click)="query=''; search()">Clear</button> }
+    <span class="ag-spacer"></span>
+    <ag-view-toggle board="roles" (viewChange)="view.set($event)"></ag-view-toggle>
+  </div>
+
+  @if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+  @if (!loading() && (page()?.items || []).length === 0) {
+    <div class="ag-empty">
+      <span class="material-symbols-outlined">shield_person</span>
+      <p>No roles match.</p>
+    </div>
+  }
+
+  <!-- LIST -->
+  @if (view() === 'list' && (page()?.items || []).length) {
+    <div class="ag-card ag-scroll-x">
+      <table class="grid-table">
+        <thead>
+          <tr><th>{{ 'th.role' | t }}</th><th>{{ 'th.permissions' | t }}</th><th>{{ 'th.holders' | t }}</th><th>{{ 'common.source' | t }}</th><th></th></tr>
+        </thead>
+        <tbody>
+          @for (r of page()?.items || []; track r.id) {
+            <tr>
+              <td>
+                <a class="linkish ag-mono" [routerLink]="['/roles', r.id]">{{ r.key }}</a>
+                @if (r.isSystem) { <span class="ag-chip info">built-in</span> }
+                @if (r.onStages) { <span class="ag-chip approved">approver</span> }
+                @if (isInert(r)) { <span class="ag-chip expired">inert</span> }
+                <div class="ag-muted sub">{{ r.name }}</div>
+              </td>
+              <td class="wrap-cell">
+                @if (r.permissions.length === 0) { <span class="ag-muted">—</span> }
+                @for (p of r.permissions; track p) {
+                  <span class="mini ag-mono" [matTooltip]="describe(p)">{{ p }}</span>
+                }
+              </td>
+              <td>{{ r.holders }}</td>
+              <td><span class="ag-muted">{{ r.source }}</span></td>
+              <td class="right">
+                <button mat-icon-button (click)="remove(r, $event)" [disabled]="r.isSystem"
+                        [matTooltip]="r.isSystem ? 'Built-in roles cannot be deleted' : 'Delete role'">
+                  <span class="material-symbols-outlined">delete</span>
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  <!-- GRID -->
+  @if (view() === 'grid' && (page()?.items || []).length) {
+    <div class="cards">
+      @for (r of page()?.items || []; track r.id) {
+        <button class="card ag-card" (click)="open(r)">
+          <div class="card-top">
+            <span class="ag-mono key">{{ r.key }}</span>
+            @if (r.isSystem) { <span class="ag-chip info">built-in</span> }
+            @if (isInert(r)) { <span class="ag-chip expired">inert</span> }
+          </div>
+          <div class="ag-muted sub">{{ r.name }}</div>
+          <div class="card-perms">
+            @if (r.permissions.length === 0) { <span class="ag-muted">grants nothing</span> }
+            @for (p of r.permissions.slice(0, 6); track p) {
+              <span class="mini ag-mono">{{ p }}</span>
+            }
+            @if (r.permissions.length > 6) {
+              <span class="mini more">+{{ r.permissions.length - 6 }}</span>
+            }
+          </div>
+          <div class="card-foot ag-muted">
+            <span>{{ r.holders }} holder{{ r.holders === 1 ? '' : 's' }}</span>
+            @if (r.onStages) { <span class="ag-chip approved">approver</span> }
+          </div>
+        </button>
+      }
+    </div>
+  }
+
+  @if (page(); as p) {
+    <ag-paginator [page]="p.page" [pages]="p.pages" [total]="p.total" [pageSize]="pageSize"
+                  (pageChange)="load($event)" (pageSizeChange)="resize($event)"></ag-paginator>
+  }
+</div>

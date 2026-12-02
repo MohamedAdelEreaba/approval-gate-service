@@ -1,0 +1,132 @@
+<div class="ag-page">
+  <div class="ag-page-head">
+    <div>
+      <h1>{{ 'page.groups.title' | t }}</h1>
+      <p>{{ 'page.groups.sub' | t }}</p>
+    </div>
+    <div class="ag-row">
+      <ag-bulk-buttons section="groups" (changed)="load(1)"></ag-bulk-buttons>
+      <button mat-flat-button color="primary" (click)="startCreate()">
+        <span class="material-symbols-outlined">add</span> {{ 'btn.newGroup' | t }}
+      </button>
+    </div>
+  </div>
+
+  @if (creating()) {
+    <div class="ag-card tool">
+      <h2>{{ 'btn.newGroup' | t }}</h2>
+      <div class="tool-form">
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'field.key' | t }}</mat-label>
+          <input matInput [(ngModel)]="draft.key" placeholder="platform-team" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'field.displayName' | t }}</mat-label>
+          <input matInput [(ngModel)]="draft.name" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="span2">
+          <mat-label>{{ 'field.description' | t }}</mat-label>
+          <input matInput [(ngModel)]="draft.description" />
+        </mat-form-field>
+      </div>
+      <h3>{{ 'h.rolesGranted' | t }}</h3>
+      <div class="flags">
+        @for (r of roles(); track r.id) {
+          <mat-checkbox [checked]="draft.roleIds.includes(r.id)"
+                        (change)="toggleRole(r.id, $event.checked)"
+                        [matTooltip]="r.description || r.key">
+            <span class="ag-mono">{{ r.key }}</span>
+          </mat-checkbox>
+        }
+      </div>
+      <div class="ag-row">
+        <button mat-flat-button color="primary" (click)="create()">{{ 'action.create' | t }}</button>
+        <button mat-button (click)="creating.set(false)">{{ 'action.cancel' | t }}</button>
+      </div>
+    </div>
+  }
+
+  <div class="board-bar">
+    <mat-form-field appearance="outline" class="search">
+      <mat-label>{{ 'field.searchGroups' | t }}</mat-label>
+      <span matPrefix class="material-symbols-outlined">search</span>
+      <input matInput [(ngModel)]="query" (keyup.enter)="search()" />
+    </mat-form-field>
+    <button mat-stroked-button (click)="search()">{{ 'action.filter' | t }}</button>
+    @if (query) { <button mat-button (click)="query=''; search()">{{ 'action.clear' | t }}</button> }
+    <span class="ag-spacer"></span>
+    <ag-view-toggle board="groups" (viewChange)="view.set($event)"></ag-view-toggle>
+  </div>
+
+  @if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+  @if (!loading() && (page()?.items || []).length === 0) {
+    <div class="ag-empty">
+      <span class="material-symbols-outlined">groups</span>
+      <p>No groups match.</p>
+    </div>
+  }
+
+  <!-- LIST -->
+  @if (view() === 'list' && (page()?.items || []).length) {
+    <div class="ag-card ag-scroll-x">
+      <table class="grid-table">
+        <thead>
+          <tr><th>{{ 'th.key' | t }}</th><th>{{ 'th.name' | t }}</th><th>{{ 'th.rolesGranted' | t }}</th><th>{{ 'th.members' | t }}</th><th>{{ 'common.source' | t }}</th><th></th></tr>
+        </thead>
+        <tbody>
+          @for (g of page()?.items || []; track g.id) {
+            <tr>
+              <td>
+                <a class="linkish ag-mono" [routerLink]="['/groups', g.id]">{{ g.key }}</a>
+                @if (isInert(g)) {
+                  <span class="ag-chip expired" matTooltip="No roles attached — grants nothing">inert</span>
+                }
+              </td>
+              <td>{{ g.name }}</td>
+              <td class="wrap-cell">
+                @if (g.roles.length === 0) { <span class="ag-muted">—</span> }
+                @for (r of g.roles; track r.id) { <span class="mini ag-mono">{{ r.key }}</span> }
+              </td>
+              <td>{{ g.memberCount }}</td>
+              <td><span class="ag-muted">{{ g.source }}</span></td>
+              <td class="right">
+                <button mat-icon-button (click)="remove(g, $event)" aria-label="Delete group">
+                  <span class="material-symbols-outlined">delete</span>
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  <!-- GRID -->
+  @if (view() === 'grid' && (page()?.items || []).length) {
+    <div class="cards">
+      @for (g of page()?.items || []; track g.id) {
+        <button class="card ag-card" (click)="open(g)">
+          <div class="card-top">
+            <span class="ag-mono key">{{ g.key }}</span>
+            @if (isInert(g)) { <span class="ag-chip expired">inert</span> }
+          </div>
+          <div class="ag-muted sub">{{ g.name }}</div>
+          <div class="card-roles">
+            @if (g.roles.length === 0) { <span class="ag-muted">grants nothing</span> }
+            @for (r of g.roles; track r.id) { <span class="mini ag-mono">{{ r.key }}</span> }
+          </div>
+          <div class="card-foot ag-muted">
+            <span>{{ g.memberCount }} member{{ g.memberCount === 1 ? '' : 's' }}</span>
+            <span>{{ g.source }}</span>
+          </div>
+        </button>
+      }
+    </div>
+  }
+
+  @if (page(); as p) {
+    <ag-paginator [page]="p.page" [pages]="p.pages" [total]="p.total" [pageSize]="pageSize"
+                  (pageChange)="load($event)" (pageSizeChange)="resize($event)"></ag-paginator>
+  }
+</div>

@@ -1,0 +1,97 @@
+<div class="ag-page">
+  <div class="ag-page-head">
+    <div>
+      <h1>{{ 'page.delegations.title' | t }}</h1>
+      <p>{{ 'page.delegations.sub' | t }}</p>
+    </div>
+  </div>
+
+  @if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+  <div class="deleg-grid">
+    <!-- create -->
+    @if (view()?.canDelegate !== false) {
+    <section class="ag-card block">
+      <h2>Delegate my approvals</h2>
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'field.delegateTo' | t }}</mat-label>
+        <mat-select [(ngModel)]="form.delegateId">
+          @for (c of view()?.candidates || []; track c.id) {
+            <mat-option [value]="c.id">{{ c.displayName || c.username }}
+              <span class="ag-muted">({{ c.username }})</span></mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'field.untilOptional' | t }}</mat-label>
+        <input matInput type="datetime-local" [(ngModel)]="form.endsAt" />
+        <mat-hint>leave empty for open-ended</mat-hint>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'field.note' | t }}</mat-label>
+        <input matInput [(ngModel)]="form.note" [placeholder]="'ph.annualLeave' | t" />
+      </mat-form-field>
+      <button mat-flat-button color="primary" (click)="create()">
+        <span class="material-symbols-outlined">swap_horiz</span> Delegate
+      </button>
+    </section>
+    }
+
+    <!-- mine -->
+    <section class="ag-card block">
+      <h2>My delegations</h2>
+      @if ((view()?.mine || []).length === 0) {
+        <p class="ag-muted">You haven't delegated your approvals to anyone.</p>
+      } @else {
+        <ul class="deleg-list">
+          @for (d of view()?.mine || []; track d.id) {
+            <li>
+              <div class="d-main">
+                <div class="d-title">
+                  <b>{{ d.delegate }}</b>
+                  <span class="ag-chip" [class.approved]="d.active" [class.expired]="!d.active">
+                    {{ d.active ? 'active' : 'ended' }}
+                  </span>
+                </div>
+                <div class="ag-muted small">
+                  from {{ d.startsAt | ago }}
+                  @if (d.endsAt) { · until {{ d.endsAt | ago }} } @else { · open-ended }
+                  @if (d.note) { · “{{ d.note }}” }
+                </div>
+              </div>
+              <button mat-icon-button (click)="revoke(d.id)" aria-label="Revoke">
+                <span class="material-symbols-outlined">delete</span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <!-- to me -->
+    <section class="ag-card block">
+      <h2>Delegated to me</h2>
+      @if ((view()?.toMe || []).length === 0) {
+        <p class="ag-muted">Nobody has delegated their approvals to you.</p>
+      } @else {
+        <ul class="deleg-list">
+          @for (d of view()?.toMe || []; track d.id) {
+            <li>
+              <div class="d-main">
+                <div class="d-title">
+                  <b>{{ d.delegator }}</b>
+                  <span class="ag-chip approved">active</span>
+                </div>
+                <div class="ag-muted small">
+                  You can clear their stages
+                  @if (d.endsAt) { until {{ d.endsAt | ago }} } @else { until they revoke it }.
+                  @if (d.note) { “{{ d.note }}” }
+                </div>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  </div>
+</div>

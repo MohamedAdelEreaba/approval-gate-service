@@ -1,0 +1,22 @@
+.create { margin-bottom: 18px; }
+.create-row { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.create-row .name { flex: 1 1 260px; }
+.create-row .exp { width: 170px; }
+.create-row button { margin-top: 6px; }
+
+.fresh { margin-bottom: 18px; border-color: color-mix(in srgb, var(--ag-primary) 45%, var(--ag-border)); }
+.fresh-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.fresh-head .material-symbols-outlined { font-size: 26px; color: var(--ag-primary); }
+.fresh-head b { font-size: .95rem; }
+.fresh-head p { margin: 2px 0 0; font-size: .82rem; }
+
+.secret-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.secret {
+  flex: 1 1 320px; font-family: var(--ag-mono, monospace); font-size: .9rem;
+  background: var(--ag-surface-2); border: 1px solid var(--ag-border); border-radius: 9px;
+  padding: 12px 14px; overflow-x: auto; white-space: nowrap; user-select: all;
+}
+
+tr.dead { opacity: .6; }
+.danger { color: var(--ag-danger); }
+.right { text-align: right; }

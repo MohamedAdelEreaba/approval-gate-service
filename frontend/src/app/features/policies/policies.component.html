@@ -1,0 +1,203 @@
+<div class="ag-page">
+  <div class="ag-page-head">
+    <div>
+      <h1>{{ 'page.policies.title' | t }}</h1>
+      <p>{{ 'page.policies.sub' | t }}</p>
+    </div>
+    <div class="ag-row">
+      <button mat-stroked-button (click)="exportPolicies()" matTooltip="Download all policies as JSON">
+        <span class="material-symbols-outlined">download</span> {{ 'btn.export' | t }}
+      </button>
+      <button mat-stroked-button (click)="polFile.click()" matTooltip="Import policies from JSON">
+        <span class="material-symbols-outlined">upload</span> {{ 'btn.import' | t }}
+      </button>
+      <input #polFile type="file" hidden accept=".json,application/json"
+             (change)="importPolicies(polFile)" />
+      <button mat-stroked-button (click)="dryOpen.set(!dryOpen())">
+        <span class="material-symbols-outlined">science</span> {{ 'btn.dryRun' | t }}
+      </button>
+      <button mat-flat-button color="primary" (click)="creating.set(!creating())">
+        <span class="material-symbols-outlined">add</span> {{ 'btn.newPolicy' | t }}
+      </button>
+    </div>
+  </div>
+
+  <!-- dry-run -->
+  @if (dryOpen()) {
+    <div class="ag-card tool">
+      <h2>{{ 'h.dryRun' | t }}</h2>
+      <p class="ag-muted">See which policy would match — without pushing anything.</p>
+      <div class="tool-form">
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'field.pipeline' | t }}</mat-label>
+          <input matInput [(ngModel)]="dry.pipeline" placeholder="app-a" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'field.environment' | t }}</mat-label>
+          <input matInput [(ngModel)]="dry.environment" placeholder="demoTest" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'field.branch' | t }}</mat-label>
+          <input matInput [(ngModel)]="dry.branch" placeholder="test" />
+        </mat-form-field>
+        <button mat-flat-button color="primary" (click)="runDryRun()">{{ 'btn.resolve' | t }}</button>
+      </div>
+      @if (dryResult(); as res) {
+        <div class="dry-result">
+          @if (res.matched) {
+            <span class="ag-chip approved">matched</span>
+            <a [routerLink]="['/policies', res.matched.id]"><b>{{ res.matched.name || res.matched.key }}</b></a>
+            <span class="ag-muted">{{ summary(res.matched) }}</span>
+          } @else {
+            <span class="ag-chip pending">no match</span>
+            <span class="ag-muted">Falls back to <b>{{ res.fallback }}</b>.</span>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  <!-- create -->
+  @if (creating()) {
+    <div class="ag-card tool">
+      <h2>{{ 'btn.newPolicy' | t }}</h2>
+      <div class="tool-form wide">
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'field.name' | t }}</mat-label>
+          <input matInput [(ngModel)]="newPolicy.name" placeholder="Demo App — Test" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'field.keyOptional' | t }}</mat-label>
+          <input matInput [(ngModel)]="newPolicy.key" [placeholder]="'ph.derivedFromName' | t" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'field.pipelinePattern' | t }}</mat-label>
+          <input matInput [(ngModel)]="newPolicy.pipelinePattern" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'field.environmentPattern' | t }}</mat-label>
+          <input matInput [(ngModel)]="newPolicy.environmentPattern" list="ag-envs" />
+          <datalist id="ag-envs">
+            @for (e of environments(); track e) { <option [value]="e"></option> }
+          </datalist>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'field.branchPattern' | t }}</mat-label>
+          <input matInput [(ngModel)]="newPolicy.branchPattern" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'field.priority' | t }}</mat-label>
+          <input matInput type="number" [(ngModel)]="newPolicy.priority" />
+        </mat-form-field>
+      </div>
+      <div class="ag-row">
+        <button mat-flat-button color="primary" [disabled]="busy()" (click)="create()">{{ 'action.create' | t }}</button>
+        <button mat-button (click)="creating.set(false)">{{ 'action.cancel' | t }}</button>
+      </div>
+    </div>
+  }
+
+  <div class="board-bar">
+    <mat-form-field appearance="outline" class="search">
+      <mat-label>{{ 'field.searchPolicies' | t }}</mat-label>
+      <span matPrefix class="material-symbols-outlined">search</span>
+      <input matInput [(ngModel)]="query" (keyup.enter)="search()"
+             [placeholder]="'ph.policySearch' | t" />
+    </mat-form-field>
+    <button mat-stroked-button (click)="search()">{{ 'action.filter' | t }}</button>
+    @if (query) { <button mat-button (click)="query=''; search()">Clear</button> }
+    <span class="ag-spacer"></span>
+    <ag-view-toggle board="policies" (viewChange)="view.set($event)"></ag-view-toggle>
+  </div>
+
+  @if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+  @if (!loading() && policies().length === 0) {
+    <div class="ag-empty">
+      <span class="material-symbols-outlined">rule</span>
+      <p>No policies yet. Create one so builds get a gate.</p>
+    </div>
+  }
+
+  <!-- LIST -->
+  @if (view() === 'list' && policies().length) {
+    <div class="ag-card ag-scroll-x">
+      <table class="grid-table">
+        <thead>
+          <tr><th>{{ 'th.policy' | t }}</th><th>{{ 'th.matches' | t }}</th><th>{{ 'th.stages' | t }}</th><th>{{ 'th.gated' | t }}</th><th>{{ 'th.priority' | t }}</th><th></th></tr>
+        </thead>
+        <tbody>
+          @for (p of policies(); track p.id) {
+            <tr [class.off]="!p.enabled">
+              <td>
+                <a class="linkish" [routerLink]="['/policies', p.id]">{{ p.name || p.key }}</a>
+                @if (!p.enabled) { <span class="ag-chip expired">disabled</span> }
+                @if (p.windowEnabled) { <span class="ag-chip pending">windowed</span> }
+                <div class="ag-muted sub ag-mono">{{ p.key }}</div>
+              </td>
+              <td class="ag-muted match-cell">
+                <code>{{ p.pipelinePattern }}</code> /
+                <code>{{ p.environmentPattern }}</code> /
+                <code>{{ p.branchPattern }}</code>
+              </td>
+              <td>{{ p.stages.length }}</td>
+              <td>{{ p.usage }}</td>
+              <td>{{ p.priority }}</td>
+              <td class="right">
+                <mat-slide-toggle [checked]="p.enabled"
+                                  (change)="toggleEnabled(p, $event.checked)"
+                                  [aria-label]="'Enable ' + p.key"></mat-slide-toggle>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  <!-- GRID -->
+  @if (view() === 'grid') {
+  <div class="list">
+    @for (p of policies(); track p.id) {
+      <div class="ag-card policy" [class.off]="!p.enabled">
+        <div class="p-head">
+          <div class="p-title">
+            <a [routerLink]="['/policies', p.id]"><h2>{{ p.name || p.key }}</h2></a>
+            <span class="ag-mono ag-muted">{{ p.key }}</span>
+            <span class="ag-chip info">priority {{ p.priority }}</span>
+            @if (p.windowEnabled) { <span class="ag-chip pending">windowed</span> }
+            @if (!p.enabled) { <span class="ag-chip expired">disabled</span> }
+          </div>
+          <div class="p-actions">
+            <mat-slide-toggle [checked]="p.enabled"
+                              (change)="toggleEnabled(p, $event.checked)"
+                              [aria-label]="'Enable ' + p.key"></mat-slide-toggle>
+            <a mat-stroked-button [routerLink]="['/policies', p.id]">{{ 'common.edit' | t }}</a>
+            <button mat-icon-button (click)="remove(p)" aria-label="Delete policy">
+              <span class="material-symbols-outlined">delete</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="match">
+          <span><b>pipeline</b> <code>{{ p.pipelinePattern }}</code></span>
+          <span><b>env</b> <code>{{ p.environmentPattern }}</code></span>
+          <span><b>branch</b> <code>{{ p.branchPattern }}</code></span>
+        </div>
+
+        <div class="flow ag-muted">{{ summary(p) }}</div>
+
+        <div class="p-foot ag-muted">
+          {{ p.usage }} build{{ p.usage === 1 ? '' : 's' }} gated
+          @if (p.updatedBy) { · last edited by {{ p.updatedBy }} }
+        </div>
+      </div>
+    }
+  </div>
+  }
+
+  @if (page(); as pg) {
+    <ag-paginator [page]="pg.page" [pages]="pg.pages" [total]="pg.total" [pageSize]="pageSize"
+                  (pageChange)="load($event)" (pageSizeChange)="resize($event)"></ag-paginator>
+  }
+</div>

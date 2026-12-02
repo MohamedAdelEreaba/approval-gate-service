@@ -1,0 +1,154 @@
+<div class="ag-page">
+  <div class="ag-page-head">
+    <div>
+      <h1>{{ 'page.users.title' | t }}</h1>
+      <p>{{ 'page.users.sub' | t }}</p>
+    </div>
+    <div class="ag-row">
+      @if (auth.config()?.keycloakEnabled) {
+        <button mat-stroked-button [disabled]="syncing()" (click)="keycloakSync()"
+                matTooltip="Pull every group and user from Keycloak">
+          <span class="material-symbols-outlined">sync</span> {{ 'btn.syncKeycloak' | t }}
+        </button>
+      }
+      <ag-bulk-buttons section="users" (changed)="load(1)"></ag-bulk-buttons>
+      <button mat-flat-button color="primary" (click)="creating.set(!creating())">
+        <span class="material-symbols-outlined">person_add</span> {{ 'btn.newLocalUser' | t }}
+      </button>
+    </div>
+  </div>
+
+  @if (creating()) {
+    <div class="ag-card tool">
+      <h2>{{ 'btn.newLocalUser' | t }}</h2>
+      <div class="tool-form">
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'field.username' | t }}</mat-label>
+          <input matInput [(ngModel)]="newUser.username" autocapitalize="off" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'field.displayName' | t }}</mat-label>
+          <input matInput [(ngModel)]="newUser.displayName" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'field.email' | t }}</mat-label>
+          <input matInput type="email" [(ngModel)]="newUser.email" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'field.password' | t }}</mat-label>
+          <input matInput type="password" [(ngModel)]="newUser.password" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'field.roles' | t }}</mat-label>
+          <mat-select multiple [(ngModel)]="newUser.roleIds">
+            @for (r of roles(); track r.id) { <mat-option [value]="r.id">{{ r.key }}</mat-option> }
+          </mat-select>
+          <mat-hint>what they can do</mat-hint>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'field.groups' | t }}</mat-label>
+          <mat-select multiple [(ngModel)]="newUser.groupIds">
+            @for (g of groups(); track g.id) { <mat-option [value]="g.id">{{ g.key }}</mat-option> }
+          </mat-select>
+          <mat-hint>inherits the group's roles</mat-hint>
+        </mat-form-field>
+      </div>
+      <div class="ag-row">
+        <button mat-flat-button color="primary" (click)="create()">{{ 'action.create' | t }}</button>
+        <button mat-button (click)="creating.set(false)">{{ 'action.cancel' | t }}</button>
+      </div>
+    </div>
+  }
+
+  <!-- board toolbar -->
+  <div class="board-bar">
+    <mat-form-field appearance="outline" class="search">
+      <mat-label>{{ 'field.searchUsername' | t }}</mat-label>
+      <span matPrefix class="material-symbols-outlined">search</span>
+      <input matInput [(ngModel)]="query" (keyup.enter)="search()" />
+    </mat-form-field>
+    <button mat-stroked-button (click)="search()">{{ 'action.filter' | t }}</button>
+    @if (query) { <button mat-button (click)="query=''; search()">{{ 'action.clear' | t }}</button> }
+    <span class="ag-spacer"></span>
+    <ag-view-toggle board="users" (viewChange)="view.set($event)"></ag-view-toggle>
+  </div>
+
+  @if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+  @if (!loading() && (page()?.items || []).length === 0) {
+    <div class="ag-empty">
+      <span class="material-symbols-outlined">person_search</span>
+      <p>No users match.</p>
+    </div>
+  }
+
+  <!-- LIST -->
+  @if (view() === 'list' && (page()?.items || []).length) {
+    <div class="ag-card ag-scroll-x">
+      <table class="grid-table">
+        <thead>
+          <tr><th>{{ 'th.username' | t }}</th><th>{{ 'th.name' | t }}</th><th>{{ 'th.roles' | t }}</th><th>{{ 'th.groups' | t }}</th><th>{{ 'common.source' | t }}</th><th>{{ 'th.lastSeen' | t }}</th><th></th></tr>
+        </thead>
+        <tbody>
+          @for (u of page()?.items || []; track u.id) {
+            <tr [class.inactive]="!u.isActive">
+              <td><a class="linkish ag-mono" [routerLink]="['/users', u.id]">{{ u.username }}</a></td>
+              <td>{{ u.displayName }}</td>
+              <td class="wrap-cell">
+                @if (!u.roles.length) {
+                  <span class="ag-chip expired" matTooltip="Holds no role — can do nothing">no role</span>
+                }
+                @for (r of u.roles; track r) { <span class="mini ag-mono">{{ r }}</span> }
+              </td>
+              <td class="wrap-cell">
+                @if (!u.groups.length) { <span class="ag-muted">—</span> }
+                @for (g of u.groups; track g) { <span class="mini ag-mono">{{ g }}</span> }
+              </td>
+              <td><span class="ag-muted">{{ u.authSource }}</span></td>
+              <td><span class="ag-muted">{{ u.lastLoginAt | ago }}</span></td>
+              <td class="right">
+                @if (!u.isActive) { <span class="ag-chip expired">disabled</span> }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  <!-- GRID -->
+  @if (view() === 'grid' && (page()?.items || []).length) {
+    <div class="cards">
+      @for (u of page()?.items || []; track u.id) {
+        <button class="card ag-card" [class.inactive]="!u.isActive" (click)="open(u)">
+          <div class="card-top">
+            <span class="avatar">{{ initials(u) }}</span>
+            <div class="who">
+              <span class="name">{{ u.displayName || u.username }}</span>
+              <span class="ag-mono ag-muted handle">{{ u.username }}</span>
+            </div>
+            @if (!u.isActive) { <span class="ag-chip expired">disabled</span> }
+          </div>
+
+          <div class="card-roles">
+            @if (!u.roles.length) {
+              <span class="ag-chip expired">no role</span>
+            }
+            @for (r of u.roles; track r) { <span class="mini ag-mono">{{ r }}</span> }
+          </div>
+
+          <div class="card-foot ag-muted">
+            <span>{{ u.authSource }}</span>
+            <span>seen {{ u.lastLoginAt | ago }}</span>
+          </div>
+        </button>
+      }
+    </div>
+  }
+
+  @if (page(); as p) {
+    <ag-paginator [page]="p.page" [pages]="p.pages" [total]="p.total"
+                  [pageSize]="pageSize"
+                  (pageChange)="load($event)" (pageSizeChange)="resize($event)"></ag-paginator>
+  }
+</div>

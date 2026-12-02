@@ -1,0 +1,209 @@
+@use '@angular/material' as mat;
+
+// ---------------------------------------------------------------- Material M3
+// One call defines BOTH themes: `mat.theme` defaults to `theme-type: color-scheme`,
+// so it emits `light-dark()` values and the active `color-scheme` decides which
+// side is used. The toggle just pins the scheme (see ThemeService).
+html {
+  color-scheme: light dark;
+
+  @include mat.theme((
+    color: (
+      primary: mat.$azure-palette,
+      tertiary: mat.$cyan-palette,
+    ),
+    typography: Roboto,
+    density: -1,
+  ));
+}
+
+html.light { color-scheme: light; }
+html.dark  { color-scheme: dark; }
+
+// App-level design tokens. Same trick: one definition per token, both themes.
+:root {
+  --ag-primary:      light-dark(#2563eb, #60a5fa);
+  --ag-primary-weak: light-dark(rgba(37, 99, 235, .12), rgba(96, 165, 250, .16));
+
+  --ag-bg:        light-dark(#f4f6fb, #0b1120);
+  --ag-surface:   light-dark(#ffffff, #131a2b);
+  --ag-surface-2: light-dark(#f8fafc, #1b2438);
+  --ag-border:    light-dark(#e2e8f0, #263149);
+  --ag-text:      light-dark(#1a2233, #e6ebf5);
+  --ag-text-dim:  light-dark(#64748b, #93a2bd);
+
+  --ag-shadow: light-dark(
+    0 1px 2px rgba(15, 23, 42, .06),
+    0 1px 2px rgba(0, 0, 0, .4));
+  --ag-shadow-lg: light-dark(
+    0 12px 40px rgba(15, 23, 42, .16),
+    0 16px 48px rgba(0, 0, 0, .55));
+
+  --ag-pending:     light-dark(#b45309, #fbbf24);
+  --ag-pending-bg:  light-dark(#fef3c7, rgba(251, 191, 36, .14));
+  --ag-approved:    light-dark(#047857, #34d399);
+  --ag-approved-bg: light-dark(#d1fae5, rgba(52, 211, 153, .14));
+  --ag-rejected:    light-dark(#b91c1c, #f87171);
+  --ag-rejected-bg: light-dark(#fee2e2, rgba(248, 113, 113, .14));
+  --ag-expired:     light-dark(#6b7280, #94a3b8);
+  --ag-expired-bg:  light-dark(#f1f5f9, rgba(148, 163, 184, .12));
+  --ag-canceled:    light-dark(#6b7280, #94a3b8);
+  --ag-canceled-bg: light-dark(#f1f5f9, rgba(148, 163, 184, .12));
+  --ag-info:        light-dark(#1d4ed8, #60a5fa);
+  --ag-info-bg:     light-dark(#dbeafe, rgba(96, 165, 250, .14));
+}
+
+// ---------------------------------------------------------------- base
+* { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--ag-bg);
+  color: var(--ag-text);
+  font-family: Roboto, system-ui, -apple-system, Segoe UI, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  direction: ltr;
+  // The glyph name is written as text and substituted by a ligature, so the
+  // ligature feature must stay on and letter-spacing must stay `normal`.
+  -webkit-font-feature-settings: 'liga';
+  font-feature-settings: 'liga';
+  // Keep the glyph on the text's centre line rather than its baseline.
+  display: inline-block;
+  vertical-align: middle;
+  flex: none;
+}
+
+// ---- button icon + label alignment ---------------------------------------
+// Material only slots `.material-icons`/`mat-icon` into its dedicated icon
+// positions, so a `.material-symbols-outlined` span lands inside the label
+// alongside the text. Making that label a centred flex row lines the two up
+// everywhere at once, instead of per-button `vertical-align` nudging.
+.mat-mdc-button-base .mdc-button__label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.mat-mdc-button-base .mdc-button__label .material-symbols-outlined {
+  font-size: 20px;
+  vertical-align: baseline;   // flex centring handles it now
+}
+
+// Icon-only buttons must not inherit the label gap or the smaller glyph size.
+.mat-mdc-icon-button .material-symbols-outlined {
+  font-size: 24px;
+  margin: 0;
+  vertical-align: middle;
+}
+
+// Anchors styled as buttons get the same treatment.
+a.mat-mdc-button-base .mdc-button__label { gap: 8px; }
+
+// The pre-hydration splash shown from index.html until Angular boots.
+.boot-splash {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  background: var(--ag-bg);
+  z-index: 9999;
+  animation: ag-fade 240ms ease;
+}
+.boot-shield { font-size: 52px; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .18)); }
+.boot-name { font-weight: 600; letter-spacing: .3px; color: var(--ag-text-dim); }
+.boot-bar { width: 180px; height: 4px; border-radius: 4px; background: var(--ag-border); overflow: hidden; }
+.boot-bar span {
+  display: block; height: 100%; width: 40%; border-radius: 4px;
+  background: linear-gradient(90deg, #38bdf8, #6366f1);
+  animation: ag-slide 1.1s ease-in-out infinite;
+}
+@keyframes ag-slide { 0% { margin-left: -40%; } 100% { margin-left: 100%; } }
+@keyframes ag-fade { from { opacity: 0; } to { opacity: 1; } }
+
+// ---------------------------------------------------------------- helpers
+.ag-page { padding: 24px clamp(16px, 4vw, 40px); max-width: 1360px; margin: 0 auto; }
+.ag-row { display: flex; align-items: center; gap: 12px; }
+.ag-spacer { flex: 1 1 auto; }
+.ag-muted { color: var(--ag-text-dim); }
+.ag-mono { font-family: 'Roboto Mono', ui-monospace, monospace; font-size: .86em; }
+.ag-scroll-x { overflow-x: auto; }
+
+.ag-page-head {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 16px; flex-wrap: wrap; margin-bottom: 20px;
+}
+.ag-page-head h1 { margin: 0 0 4px; font-size: 1.55rem; font-weight: 600; letter-spacing: -.01em; }
+.ag-page-head p { margin: 0; color: var(--ag-text-dim); font-size: .92rem; }
+
+.ag-card {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-border);
+  border-radius: 16px;
+  box-shadow: var(--ag-shadow);
+}
+
+// Status chips — shared by queue, detail, dashboard.
+.ag-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 10px; border-radius: 999px;
+  font-size: .74rem; font-weight: 600; letter-spacing: .02em;
+  text-transform: capitalize; white-space: nowrap;
+}
+.ag-chip .material-symbols-outlined { font-size: 15px; }
+.ag-chip.pending { color: var(--ag-pending); background: var(--ag-pending-bg); }
+.ag-chip.approved { color: var(--ag-approved); background: var(--ag-approved-bg); }
+.ag-chip.rejected { color: var(--ag-rejected); background: var(--ag-rejected-bg); }
+.ag-chip.expired { color: var(--ag-expired); background: var(--ag-expired-bg); }
+.ag-chip.canceled { color: var(--ag-canceled); background: var(--ag-canceled-bg); }
+.ag-chip.info { color: var(--ag-info); background: var(--ag-info-bg); }
+
+// Shared data table (roles, groups, users, audit).
+.grid-table {
+  width: 100%; border-collapse: collapse; font-size: .88rem;
+}
+.grid-table th {
+  text-align: left; font-weight: 600; font-size: .76rem; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--ag-text-dim);
+  padding: 14px 16px; border-bottom: 1px solid var(--ag-border); white-space: nowrap;
+}
+.grid-table td {
+  padding: 13px 16px; border-bottom: 1px solid var(--ag-border); vertical-align: middle;
+}
+.grid-table tbody tr:last-child td { border-bottom: 0; }
+.grid-table tbody tr:hover { background: var(--ag-surface-2); }
+.grid-table .right { text-align: right; white-space: nowrap; }
+
+.linkish {
+  border: 0; background: none; padding: 0; cursor: pointer;
+  color: var(--ag-primary); font: inherit; font-weight: 600;
+}
+.linkish:hover { text-decoration: underline; }
+
+.ag-empty {
+  text-align: center; padding: 64px 24px; color: var(--ag-text-dim);
+}
+.ag-empty .material-symbols-outlined { font-size: 46px; opacity: .5; display: block; margin-bottom: 8px; }
+
+// Tighten Material surfaces to the app palette.
+.mat-mdc-card, .mat-mdc-table { background: var(--ag-surface); }
+.mat-mdc-snack-bar-container.ag-snack-error { --mdc-snackbar-container-color: #b91c1c; }
+.mat-mdc-snack-bar-container.ag-snack-ok { --mdc-snackbar-container-color: #047857; }
+
+// Full-viewport centering used by login + fatal states.
+.ag-center { min-height: 100dvh; display: grid; place-items: center; padding: 24px; }

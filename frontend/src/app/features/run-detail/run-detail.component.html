@@ -1,0 +1,240 @@
+<div class="ag-page">
+  <a class="back" (click)="back()">
+    <span class="material-symbols-outlined">arrow_back</span> {{ 'action.back' | t }}
+  </a>
+
+  @if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+  @if (notFound()) {
+    <div class="ag-empty">
+      <span class="material-symbols-outlined">search_off</span>
+      <p>This build isn’t in your queue, or doesn’t exist.</p>
+    </div>
+  }
+
+  @if (run(); as r) {
+    <header class="detail-head">
+      <div class="head-left">
+        <div class="head-title">
+          <h1>{{ r.pipeline || r.repo || 'build' }}</h1>
+          <span class="ag-mono build">#{{ r.buildId }}</span>
+          <ag-status-chip [status]="r.status"></ag-status-chip>
+        </div>
+        <div class="head-meta">
+          <span><span class="material-symbols-outlined">public</span>{{ r.environment }}</span>
+          <span><span class="material-symbols-outlined">fork_right</span>{{ r.branch }}</span>
+          <span><span class="material-symbols-outlined">rule</span>{{ r.policy }}</span>
+          <span><span class="material-symbols-outlined">person</span>{{ r.triggeredBy || '—' }}</span>
+          <span><span class="material-symbols-outlined">schedule</span>requested {{ r.requestedAt | ago }}</span>
+          @if (r.status === 'pending' && r.expiresAt) {
+            <span><span class="material-symbols-outlined">hourglass_bottom</span>expires {{ r.expiresAt | ago }}</span>
+          }
+        </div>
+      </div>
+      @if (r.runUrl) {
+        <a mat-stroked-button [href]="r.runUrl" target="_blank" rel="noopener">
+          <span class="material-symbols-outlined">open_in_new</span> Azure DevOps
+        </a>
+      }
+    </header>
+
+    <div class="detail-grid">
+      <!-- main column -->
+      <section class="col-main">
+        <!-- decision panel -->
+        @if (r.status === 'pending') {
+          <div class="ag-card panel">
+            @if (r.actionable && auth.can(P.RUN_APPROVE)) {
+              <div class="panel-head">
+                <span class="material-symbols-outlined ok">how_to_reg</span>
+                <div>
+                  <b>{{ 'run.yourDecision' | t }}</b>
+                  <p class="ag-muted">Stage “{{ r.currentStage }}” · {{ r.approvalsOutstanding }}
+                    approval{{ r.approvalsOutstanding === 1 ? '' : 's' }} outstanding
+                    from the {{ r.currentStageRole }} role.</p>
+                </div>
+              </div>
+              <mat-form-field appearance="outline" class="note">
+                <mat-label>{{ 'run.noteOptional' | t }}</mat-label>
+                <textarea matInput [(ngModel)]="note" rows="2"
+                          [placeholder]="'ph.auditContext' | t"></textarea>
+              </mat-form-field>
+              <div class="panel-actions">
+                <button mat-flat-button color="primary" [disabled]="acting()" (click)="decide('approve')">
+                  <span class="material-symbols-outlined">check</span> {{ 'action.approve' | t }}
+                </button>
+                <button mat-stroked-button class="danger" [disabled]="acting()" (click)="decide('reject')">
+                  <span class="material-symbols-outlined">close</span> {{ 'run.rejectBuild' | t }}
+                </button>
+              </div>
+            } @else {
+              <div class="panel-head">
+                <span class="material-symbols-outlined wait">hourglass_empty</span>
+                <div>
+                  <b>{{ 'run.waiting' | t }}</b>
+                  <p class="ag-muted">{{ eligibilityReason() || 'You can’t act on this build right now.' }}</p>
+                </div>
+              </div>
+            }
+          </div>
+        }
+
+        <!-- stages timeline -->
+        <div class="ag-card stages">
+          <div class="card-title-row"><h2>{{ 'run.stages' | t }}</h2>
+            <span class="ag-muted">{{ 'run.cleared' | t: { cleared: r.stagesCleared, total: r.stagesTotal } }}</span>
+          </div>
+          <ol class="timeline">
+            @for (s of r.stages || []; track s.order) {
+              <li class="stage" [ngClass]="s.status">
+                <span class="dot"><span class="material-symbols-outlined">
+                  {{ s.status === 'approved' ? 'check' : s.status === 'rejected' ? 'close'
+                     : s.status === 'active' ? 'pending' : 'lock' }}
+                </span></span>
+                <div class="stage-body">
+                  <div class="stage-title">
+                    <b>{{ s.order }}. {{ s.name }}</b>
+                    <span class="ag-chip"
+                          [class.approved]="s.status==='approved'"
+                          [class.rejected]="s.status==='rejected'"
+                          [class.pending]="s.status==='active'"
+                          [class.expired]="s.status==='waiting' || s.status==='skipped'">{{ s.status }}</span>
+                  </div>
+                  <div class="stage-meta ag-muted">
+                    {{ s.minApprovals }} approval{{ s.minApprovals === 1 ? '' : 's' }} from holders of
+                    <span class="ag-mono">{{ s.role }}</span>
+                  </div>
+                  @if (s.instructions) { <p class="stage-instr">{{ s.instructions }}</p> }
+                  @if (s.approvals.length) {
+                    <div class="votes">
+                      @for (a of s.approvals; track $index) {
+                        <div class="vote">
+                          <span class="material-symbols-outlined">task_alt</span>
+                          <span><b>{{ a.by }}</b> approved <span class="ag-muted">{{ a.at | ago }}</span>
+                            @if (a.note) { — <span class="ag-muted">“{{ a.note }}”</span> }</span>
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+              </li>
+            }
+          </ol>
+        </div>
+
+        <!-- discussion -->
+        <div class="ag-card discussion">
+          <div class="card-title-row"><h2>{{ 'run.discussion' | t }}</h2>
+            <span class="ag-muted">{{ 'run.comments' | t: { n: comments().length } }}</span>
+          </div>
+          @if (comments().length === 0) {
+            <p class="ag-muted">{{ 'run.noComments' | t }}</p>
+          } @else {
+            <ul class="comments">
+              @for (c of comments(); track c.id) {
+                <li>
+                  <div class="c-head">
+                    <b>{{ c.author }}</b>
+                    <span class="ag-muted">{{ c.at | ago }}</span>
+                  </div>
+                  <p class="c-body">{{ c.body }}</p>
+                </li>
+              }
+            </ul>
+          }
+          <div class="c-compose">
+            <mat-form-field appearance="outline" class="c-input">
+              <mat-label>{{ 'run.addComment' | t }}</mat-label>
+              <textarea matInput [(ngModel)]="newComment" rows="2"
+                        (keydown.control.enter)="postComment()"></textarea>
+            </mat-form-field>
+            <button mat-flat-button color="primary" [disabled]="!newComment.trim()"
+                    (click)="postComment()">
+              <span class="material-symbols-outlined">send</span> {{ 'action.post' | t }}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- side column: release detail + admin -->
+      <aside class="col-side">
+        <div class="ag-card release">
+          <div class="card-title-row"><h2>What will deploy</h2></div>
+          <mat-tab-group>
+            <mat-tab label="Services ({{ (r.payload?.services || []).length }})">
+              @if ((r.payload?.services || []).length) {
+                <ul class="svc-list">
+                  @for (s of r.payload?.services || []; track $index) {
+                    <li>
+                      <span class="svc-name">{{ s.name }}</span>
+                      <span class="svc-ver ag-mono">{{ s.current || '—' }}
+                        <span class="material-symbols-outlined">arrow_forward</span>
+                        {{ s.next || '—' }}</span>
+                    </li>
+                  }
+                </ul>
+              } @else { <p class="ag-muted pad">No service detail.</p> }
+            </mat-tab>
+            <mat-tab label="Work items ({{ (r.payload?.workItems || []).length }})">
+              @if ((r.payload?.workItems || []).length) {
+                <ul class="wi-list">
+                  @for (w of r.payload?.workItems || []; track $index) {
+                    <li><span class="ag-chip info">{{ w.type || 'item' }}</span>
+                      <span>{{ w.title || w.id }}</span>
+                      @if (w.state) { <span class="ag-muted">· {{ w.state }}</span> }</li>
+                  }
+                </ul>
+              } @else { <p class="ag-muted pad">No linked work items.</p> }
+            </mat-tab>
+            <mat-tab label="Changes">
+              @if (r.payload?.pr; as pr) {
+                @if (pr.title) {
+                  <div class="pr pad">
+                    <b>PR:</b> {{ pr.title }}
+                    @if (pr.author) { <span class="ag-muted">by {{ pr.author }}</span> }
+                  </div>
+                }
+              }
+              @if ((r.payload?.commits || []).length) {
+                <ul class="commits">
+                  @for (c of r.payload?.commits || []; track $index) {
+                    <li><span class="ag-mono">{{ (c.id || '').slice(0, 7) }}</span> {{ c.message }}</li>
+                  }
+                </ul>
+              } @else if (!r.payload?.pr?.title) { <p class="ag-muted pad">No change detail.</p> }
+            </mat-tab>
+          </mat-tab-group>
+        </div>
+
+        <!-- callback status -->
+        <div class="ag-card cb">
+          <div class="card-title-row"><h2>Azure DevOps callback</h2></div>
+          <div class="cb-row">
+            <span class="ag-chip"
+                  [class.approved]="r.callbackState==='sent' || r.callbackState==='mocked'"
+                  [class.rejected]="r.callbackState==='failed'"
+                  [class.expired]="r.callbackState==='none'">{{ r.callbackState }}</span>
+            @if (r.callbackDetail) { <span class="ag-muted cb-detail">{{ r.callbackDetail }}</span> }
+          </div>
+          @if (r.callbackState === 'failed'
+                && auth.can(P.RUN_RETRY_ANY, P.RUN_RETRY_OWN)) {
+            <button mat-stroked-button [disabled]="acting()" (click)="retryCallback()">
+              <span class="material-symbols-outlined">refresh</span> Retry callback
+            </button>
+          }
+        </div>
+
+        <!-- admin danger zone -->
+        @if (auth.can(P.RUN_CANCEL) && r.status === 'pending') {
+          <div class="ag-card danger-zone">
+            <div class="card-title-row"><h2>Admin</h2></div>
+            <p class="ag-muted">Abandon this run and fail its gate in Azure DevOps.</p>
+            <button mat-stroked-button class="danger" [disabled]="acting()" (click)="cancel()">
+              <span class="material-symbols-outlined">block</span> Cancel run
+            </button>
+          </div>
+        }
+      </aside>
+    </div>
+  }
+</div>

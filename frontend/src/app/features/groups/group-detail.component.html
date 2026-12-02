@@ -1,0 +1,82 @@
+<div class="ag-page">
+  <a class="back" routerLink="/groups">
+    <span class="material-symbols-outlined">arrow_back</span> Back to groups
+  </a>
+
+  @if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+  @if (notFound()) {
+    <div class="ag-empty">
+      <span class="material-symbols-outlined">search_off</span>
+      <p>No such group.</p>
+    </div>
+  }
+
+  @if (group(); as g) {
+    <div class="ag-page-head">
+      <div>
+        <h1>{{ g.name || g.key }}</h1>
+        <p>
+          <span class="ag-mono">{{ g.key }}</span> ·
+          {{ g.memberCount }} member{{ g.memberCount === 1 ? '' : 's' }} ·
+          source {{ g.source }}
+          @if (g.roles.length === 0) { · <span class="ag-chip expired">grants nothing</span> }
+        </p>
+      </div>
+      <div class="ag-row">
+        <button mat-flat-button color="primary" (click)="save()">
+          <span class="material-symbols-outlined">save</span> Save group
+        </button>
+        <button mat-stroked-button class="danger" (click)="remove()">
+          <span class="material-symbols-outlined">delete</span> Delete
+        </button>
+      </div>
+    </div>
+
+    <div class="detail-grid">
+      <section class="ag-card block">
+        <h2>Definition</h2>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'field.displayName' | t }}</mat-label>
+          <input matInput [(ngModel)]="draft.name" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'field.description' | t }}</mat-label>
+          <input matInput [(ngModel)]="draft.description" />
+        </mat-form-field>
+
+        <h3>Roles this group grants</h3>
+        <p class="ag-muted hint">A group confers nothing on its own — every member
+          inherits the roles ticked here.</p>
+        <div class="roles">
+          @for (r of roles(); track r.id) {
+            <mat-checkbox [checked]="draft.roleIds.includes(r.id)"
+                          (change)="toggleRole(r.id, $event.checked)"
+                          [matTooltip]="r.description || r.key">
+              <span class="ag-mono">{{ r.key }}</span>
+            </mat-checkbox>
+          }
+        </div>
+      </section>
+
+      <section class="ag-card block">
+        <h2>Members ({{ g.members?.length || 0 }})</h2>
+        @if ((g.members || []).length === 0) {
+          <p class="ag-muted">No members yet — add people from their user page.</p>
+        } @else {
+          <ul class="members">
+            @for (m of g.members || []; track m.id) {
+              <li>
+                <a class="ag-mono linkish" [routerLink]="['/users', m.id]">{{ m.username }}</a>
+                <span class="ag-chip" [class.approved]="m.active" [class.expired]="!m.active">
+                  {{ m.active ? 'active' : 'disabled' }}
+                </span>
+                <span class="ag-muted">via {{ m.source }}</span>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    </div>
+  }
+</div>

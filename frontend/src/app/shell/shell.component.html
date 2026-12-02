@@ -1,0 +1,129 @@
+<mat-sidenav-container class="shell">
+  <mat-sidenav #snav class="sidenav" [mode]="handset() ? 'over' : 'side'"
+               [opened]="!handset()" [fixedInViewport]="handset()">
+    <div class="brand">
+      <span class="brand-mark">🛡️</span>
+      <div class="brand-text">
+        <span class="brand-name">Approval Gate</span>
+        <span class="brand-sub">{{ 'nav.brandSub' | t }}</span>
+      </div>
+    </div>
+
+    <nav class="nav">
+      @for (item of visibleNav(); track item.link) {
+        <a class="nav-item" [routerLink]="item.link" routerLinkActive="active"
+           (click)="closeIfHandset(snav)">
+          <span class="material-symbols-outlined">{{ item.icon }}</span>
+          <span class="nav-label">{{ item.label | t }}</span>
+        </a>
+      }
+    </nav>
+
+    <div class="nav-foot">
+      <a class="nav-item ghost" href="/api/docs" target="_blank" rel="noopener">
+        <span class="material-symbols-outlined">api</span>
+        <span class="nav-label">{{ 'nav.apiRef' | t }}</span>
+      </a>
+    </div>
+  </mat-sidenav>
+
+  <mat-sidenav-content class="content">
+    <mat-toolbar class="topbar">
+      <button mat-icon-button (click)="snav.toggle()" aria-label="Toggle navigation">
+        <span class="material-symbols-outlined">menu</span>
+      </button>
+
+      <span class="page-title">{{ pageTitle() | t }}</span>
+      <span class="ag-spacer"></span>
+
+      @if (i18n.nextLocale(); as nl) {
+        <button mat-button class="lang-btn" (click)="i18n.toggle()"
+                [matTooltip]="nl.name" aria-label="Switch language">
+          <span class="material-symbols-outlined">language</span>
+          <span class="lang-label">{{ nl.name }}</span>
+        </button>
+      }
+
+      <button mat-icon-button (click)="theme.toggle()"
+              [matTooltip]="(theme.mode() === 'dark' ? 'top.toLight' : 'top.toDark') | t">
+        <span class="material-symbols-outlined">
+          {{ theme.mode() === 'dark' ? 'light_mode' : 'dark_mode' }}
+        </span>
+      </button>
+
+      @if (showBell()) {
+      <button mat-icon-button [matMenuTriggerFor]="bell" (menuOpened)="onBellOpened()"
+              [matTooltip]="'top.newBuilds' | t" aria-label="Notifications">
+        <span class="material-symbols-outlined"
+              [matBadge]="notify.unseen()" [matBadgeHidden]="notify.unseen() === 0"
+              matBadgeColor="warn" matBadgeSize="small">notifications</span>
+      </button>
+      <mat-menu #bell="matMenu" class="bell-menu" xPosition="before">
+        <div class="bell-head" (click)="$event.stopPropagation()">
+          <b>{{ 'top.recentBuilds' | t }}</b>
+          @if (notify.forYou() > 0) {
+            <span class="ag-chip info">{{ 'top.forYou' | t: { n: notify.forYou() } }}</span>
+          }
+        </div>
+        <mat-divider></mat-divider>
+        @if (notify.items().length === 0) {
+          <div class="bell-empty ag-muted">{{ 'top.nothingNew' | t }}</div>
+        } @else {
+          @for (n of notify.items().slice(0, 8); track n.id) {
+            <a mat-menu-item [routerLink]="['/runs', n.id]">
+              <div class="bell-row">
+                <span class="bell-title">{{ n.pipeline || 'build' }} <span class="ag-muted">#{{ n.buildId }}</span></span>
+                <span class="bell-meta ag-muted">{{ n.environment }} · {{ n.branch }}
+                  @if (n.stage) { · {{ n.stage }} }</span>
+              </div>
+              @if (n.forYou) { <span class="ag-chip info">{{ 'queue.yours' | t }}</span> }
+            </a>
+          }
+        }
+      </mat-menu>
+      }
+
+      <button mat-button class="user-btn" [matMenuTriggerFor]="userMenu">
+        <span class="avatar">{{ initials() }}</span>
+        <span class="user-name">{{ auth.me()?.displayName || auth.me()?.username }}</span>
+        <span class="material-symbols-outlined caret">expand_more</span>
+      </button>
+      <mat-menu #userMenu="matMenu" xPosition="before">
+        <div class="user-head" (click)="$event.stopPropagation()">
+          <div class="user-head-name">{{ auth.me()?.displayName }}</div>
+          <div class="ag-muted user-head-sub">{{ auth.me()?.username }}</div>
+          <div class="user-head-role">
+            <span class="ag-chip info">{{ roleLabel() }}</span>
+            <span class="ag-chip"
+                  [class.approved]="auth.me()?.authSource === 'local'"
+                  [class.info]="auth.me()?.authSource !== 'local'">
+              {{ auth.me()?.authSource === 'local' ? ('top.localAccount' | t) : 'Keycloak' }}
+            </span>
+          </div>
+        </div>
+        <mat-divider></mat-divider>
+        <a mat-menu-item routerLink="/account">
+          <span class="material-symbols-outlined">manage_accounts</span> {{ 'nav.account' | t }}
+        </a>
+        @if (auth.can('delegation.use')) {
+          <a mat-menu-item routerLink="/delegations">
+            <span class="material-symbols-outlined">swap_horiz</span> {{ 'nav.delegations' | t }}
+          </a>
+        }
+        <a mat-menu-item routerLink="/tokens">
+          <span class="material-symbols-outlined">key</span> {{ 'nav.tokens' | t }}
+        </a>
+        <button mat-menu-item (click)="signOut()">
+          <span class="material-symbols-outlined">logout</span> {{ 'top.signOut' | t }}
+        </button>
+        <button mat-menu-item (click)="fullLogout()">
+          <span class="material-symbols-outlined">shield_lock</span> {{ 'top.signOutSso' | t }}
+        </button>
+      </mat-menu>
+    </mat-toolbar>
+
+    <main class="outlet">
+      <router-outlet></router-outlet>
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>

@@ -1,0 +1,52 @@
+.back {
+  display: inline-flex; align-items: center; gap: 5px;
+  color: var(--ag-text-dim); font-weight: 600; font-size: .88rem;
+  margin-bottom: 14px; text-decoration: none;
+}
+.back:hover { color: var(--ag-primary); }
+.back .material-symbols-outlined { font-size: 18px; }
+
+.block { padding: 22px; margin-bottom: 20px; }
+.block h2 { margin: 0 0 14px; font-size: 1.05rem; font-weight: 700; }
+.block h3 { margin: 20px 0 10px; font-size: .95rem; font-weight: 700; }
+
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 700px) { .fields { grid-template-columns: 1fr; } }
+
+.presets { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.preset {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid var(--ag-border); background: var(--ag-surface-2);
+  color: var(--ag-text); border-radius: 999px; padding: 6px 13px;
+  font-size: .82rem; font-weight: 500; cursor: pointer;
+}
+.preset:hover { border-color: var(--ag-primary); color: var(--ag-primary); }
+.preset .material-symbols-outlined { font-size: 17px; }
+
+.perm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+.perm-group { display: flex; flex-direction: column; gap: 6px; }
+.perm-group h4 {
+  margin: 0 0 4px; font-size: .74rem; font-weight: 700; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--ag-text-dim);
+}
+.perm-name { font-family: 'Roboto Mono', monospace; font-size: .8rem; display: block; }
+.perm-desc { font-size: .74rem; display: block; line-height: 1.35; }
+
+.warn-line {
+  display: flex; align-items: center; gap: 8px; margin: 16px 0 0;
+  padding: 10px 14px; border-radius: 10px;
+  background: var(--ag-pending-bg); color: var(--ag-pending);
+  font-size: .85rem; font-weight: 500;
+}
+.warn-line .material-symbols-outlined { font-size: 19px; }
+
+.holders { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.holders li { display: flex; align-items: center; gap: 10px; font-size: .87rem; flex-wrap: wrap; }
+.holders a { text-decoration: none; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mini {
+  display: inline-block; font-size: .74rem; padding: 3px 9px; border-radius: 7px;
+  background: var(--ag-surface-2); border: 1px solid var(--ag-border);
+  color: var(--ag-primary); text-decoration: none;
+}
+.danger { color: var(--ag-rejected); border-color: color-mix(in srgb, var(--ag-rejected) 45%, var(--ag-border)); }
